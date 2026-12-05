@@ -1,6 +1,7 @@
 """Jetson Linux PWM sysfs backend and servo calibration."""
 
 from pathlib import Path
+import os
 import time
 from typing import Protocol
 
@@ -68,7 +69,7 @@ class SysfsPwm:
             if not self.pwm_path.exists():
                 self._write(chip / 'export', str(self.channel))
                 for _ in range(20):
-                    if self.pwm_path.exists():
+                    if os.access(self.pwm_path / 'period', os.W_OK):
                         break
                     time.sleep(0.02)
             if not self.pwm_path.exists():

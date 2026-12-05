@@ -1,0 +1,10 @@
+chassis_driver:
+  ros__parameters:
+    drive_protocol: canopen
+    can_interface: can0
+    ds20270c_node_id: 1
+    right_node_id: 2
+    pwm_controller_hint: fe20c000.pwm
+    pwm_channel: 0
+    max_motor_rpm: 60.0
+    enable_on_start: false

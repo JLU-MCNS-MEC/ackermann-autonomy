@@ -12,6 +12,7 @@ from sensor_msgs.msg import JointState
 from std_srvs.srv import SetBool
 
 from .chassis_controller import ChassisConfig, ChassisController
+from .canopen_drive import CanopenDrive
 from .ds20270c_vendor import Ds20270cVendor, FeedbackType
 from .pwm_servo import ServoDriver, SysfsPwm
 from .socket_can import SocketCan
@@ -77,7 +78,14 @@ class ChassisNode(Node):
             raise RuntimeError(f'cannot open SocketCAN: {self.can.last_error}')
         self.pwm = SysfsPwm(pwm_hint, pwm_channel)
         self.servo = ServoDriver(self.pwm)
-        self.drive = Ds20270cVendor(self.can, node_id)
+        protocol = self.declare_parameter('drive_protocol', 'vendor').value
+        if protocol == 'canopen':
+            right = self.declare_parameter('right_node_id', 2).value
+            self.drive = CanopenDrive(self.can, node_id, right)
+        elif protocol == 'vendor':
+            self.drive = Ds20270cVendor(self.can, node_id)
+        else:
+            raise ValueError(f'unknown drive protocol: {protocol}')
         self.controller = ChassisController(self.drive, self.servo, config)
         self.odometry = WheelOdometry(
             config.wheel_diameter_m,
@@ -165,6 +173,19 @@ class ChassisNode(Node):
             self.watchdog_active = False
 
     def _feedback_tick(self) -> None:
+        if isinstance(self.drive, CanopenDrive):
+            if self.drive.request_speed():
+                self._handle_speed_feedback()
+            else:
+                self.io_errors += 1
+                self.controller.set_enabled(False)
+            self.feedback_cycle += 1
+            if self.feedback_cycle % 10 == 0:
+                if self.drive.request_load():
+                    self.last_load_feedback = time.monotonic()
+                else:
+                    self.io_errors += 1
+            return
         if not self.drive.request_speed():
             self.io_errors += 1
         self.feedback_cycle += 1
@@ -289,6 +310,7 @@ class ChassisNode(Node):
     def destroy_node(self) -> bool:
         if hasattr(self, 'controller'):
             self.controller.stop()
+            self.servo.disable()
         if hasattr(self, 'can'):
             self.can.close()
         return super().destroy_node()
