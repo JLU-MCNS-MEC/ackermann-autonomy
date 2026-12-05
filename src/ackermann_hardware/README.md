@@ -3,6 +3,19 @@
 Jetson AGX Xavier 上的 ROS 2 Python 底盘驱动。它使用原生 SocketCAN 控制 DS20270C
 双轴驱动器，使用 Linux PWM sysfs 控制转向舵机。
 
+## 树莓派 4B 台架配置
+
+本车使用 `config/pi4b.yaml`、USB-CAN 和 CANopen 节点 1、2。驱动器失能且接口空闲时，可用以下命令恢复台架使用的 1 Mbit/s 配置。
+
+```bash
+sudo ip link set can0 down
+sudo ip link set can0 type can bitrate 1000000
+sudo ip link set can0 up
+ip -details link show can0
+```
+
+双轮台架复测的参考目标为电机指令幅值 60 rpm。启动时保持失能。点动过程和待验证项目见[实车交接记录](../../docs/project_handoff.md)。
+
 ## 运行环境
 
 本包是 ROS 2 Jazzy 包，并使用 Python 3.10 以上的类型注解语法。目标 Jetson 的系统
