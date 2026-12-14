@@ -1,4 +1,4 @@
-<mujoco model="ackermann_3030_rover_v4_opt1">
+<mujoco model="ackermann_3030_rover_v5_real_bracket">
   <compiler angle="radian" meshdir="meshes" autolimits="true"/>
   <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic"/>
 
@@ -17,7 +17,7 @@
     <material name="alu_mat" rgba="0.83 0.86 0.90 1" specular="0.88" shininess="0.68" reflectance="0.22"/>
     <material name="mast_mat" rgba="0.80 0.84 0.89 1" specular="0.88" shininess="0.68" reflectance="0.22"/>
     <material name="plate_alu" rgba="0.74 0.77 0.81 1" specular="0.80" shininess="0.55" reflectance="0.18"/>
-    <material name="bracket_3dp" rgba="0.76 0.78 0.80 1" specular="0.30" shininess="0.25"/>
+    <material name="bracket_3dp" rgba="0.74 0.76 0.79 1" specular="0.35" shininess="0.30"/>
     <material name="acrylic_mat" rgba="0.68 0.86 0.98 0.45" specular="0.9" shininess="0.8"/>
     <material name="laptop_body" rgba="0.14 0.15 0.17 1" specular="0.45" shininess="0.38"/>
     <material name="laptop_kb" rgba="0.09 0.10 0.12 1" specular="0.2" shininess="0.2"/>
@@ -38,6 +38,7 @@
 
     <mesh name="chassis_mesh" file="chassis_frame.stl" scale="0.001 0.001 0.001"/>
     <mesh name="mast_mesh" file="sensor_mast.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="bracket_mesh" file="sensor_bracket.stl" scale="0.001 0.001 0.001"/>
   </asset>
 
   <worldbody>
@@ -58,33 +59,32 @@
       <camera name="ref_front_34" mode="trackcom" pos="0.76 0.90 0.54" xyaxes="-0.77 0.64 0 -0.20 -0.25 0.95"/>
       <camera name="ref_rear_34" mode="trackcom" pos="-0.74 -0.92 0.58" xyaxes="0.77 -0.64 0 0.20 0.25 0.95"/>
 
-      <!-- 1. EU 3030-1.8 Aluminum Chassis Frame (26 beams) -->
+      <!-- 1. EU 3030-1.8 Aluminum Chassis Frame -->
       <geom name="chassis_visual" type="mesh" mesh="chassis_mesh" material="alu_mat" contype="0" conaffinity="0"/>
       <geom name="chassis_upper_col" type="box" pos="0 0 0.285" size="0.21 0.25 0.015" rgba="0 0 0 0" contype="1" conaffinity="1"/>
       <geom name="chassis_lower_col" type="box" pos="0 0 0.100" size="0.09 0.25 0.015" rgba="0 0 0 0" contype="1" conaffinity="1"/>
 
-      <!-- 2. Lower Acrylic Divider Plates + Low-CG Battery & Power/Motor Controller -->
+      <!-- 2. Lower Acrylic Divider Plates + Low-CG Battery & Controller -->
       <geom name="lower_plate_mid" type="box" pos="0 0 0.118" size="0.185 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0"/>
       <geom name="lower_plate_front" type="box" pos="0 0.155 0.118" size="0.075 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0"/>
       <geom name="lower_plate_rear" type="box" pos="0 -0.155 0.118" size="0.075 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0"/>
       <geom name="battery_lower_rear" type="box" pos="0 -0.145 0.152" size="0.068 0.082 0.032" material="bat_blue" mass="1.5" contype="0" conaffinity="0"/>
       <geom name="controller_lower_front" type="box" pos="0 0.150 0.155" size="0.058 0.068 0.034" material="ctrl_black" mass="0.6" contype="0" conaffinity="0"/>
 
-      <!-- 3. Raspberry Pi (ROS Low-Level Controller) on Left Upper Rail -->
+      <!-- 3. Raspberry Pi ROS Low-Level Controller -->
       <body name="raspberry_pi_ros" pos="-0.212 -0.075 0.245">
         <geom name="rpi_case" type="box" pos="0 0 0" size="0.016 0.044 0.030" material="alu_mat" mass="0.12" contype="0" conaffinity="0"/>
         <geom name="rpi_board" type="box" pos="-0.017 0 0" size="0.002 0.040 0.026" material="rpi_pcb" contype="0" conaffinity="0"/>
       </body>
 
-      <!-- 4. Narrow Twin-Column Central Sensor Mast (H=260mm) + 45° Side Braces -->
+      <!-- 4. Narrow Twin-Column Sensor Mast (Y=+90mm, H=260mm) + 45° Side Braces -->
       <geom name="mast_visual" type="mesh" mesh="mast_mesh" material="mast_mat" contype="0" conaffinity="0"/>
 
-      <!-- 5. FLUSH Rear Laptop Deck (Z=300mm directly on upper frame!) + OPEN 16" Lenovo Legion (Facing REAR -Y) -->
+      <!-- 5. FLUSH Rear Laptop Deck (Z=300mm) + OPEN 16" Lenovo Legion (Facing REAR -Y) -->
       <geom name="laptop_deck_plate" type="box" pos="0 -0.115 0.3020" size="0.205 0.135 0.002" material="plate_alu" contype="0" conaffinity="0"/>
       <body name="legion_16in" pos="0 -0.115 0.3040">
         <geom name="legion_base" type="box" pos="0 0 0.011" size="0.180 0.131 0.011" material="laptop_body" mass="1.7" contype="0" conaffinity="0"/>
         <geom name="legion_keyboard" type="box" pos="0 -0.010 0.0225" size="0.165 0.065 0.001" material="laptop_kb" contype="0" conaffinity="0"/>
-        <!-- Hinge at FRONT edge (+0.105): screen opens UP and faces REAR (-Y), top reaches Z ≈ 0.552 m (< LiDAR dome 0.660 m!) -->
         <body name="legion_lid" pos="0 0.105 0.022" euler="-0.20 0 0">
           <geom name="legion_lid_back" type="box" pos="0 0 0.116" size="0.178 0.004 0.116" material="laptop_body" mass="0.65" contype="0" conaffinity="0"/>
           <geom name="legion_display_rear" type="box" pos="0 -0.0045 0.116" size="0.170 0.001 0.106" material="screen_display" contype="0" conaffinity="0"/>
@@ -95,23 +95,21 @@
       <geom name="estop_box" type="box" pos="-0.214 -0.195 0.285" size="0.014 0.022 0.022" material="estop_yellow" contype="0" conaffinity="0"/>
       <geom name="estop_btn" type="cylinder" quat="0.7071 0 0.7071 0" pos="-0.232 -0.195 0.285" size="0.015 0.008" material="shock_red" contype="0" conaffinity="0"/>
 
-      <!-- 6. Top Adapter Plate (Z=560mm) + Integrated 3D-Printed Bracket (Livox Mid-360s 30° Forward Tilt + Orbbec Gemini Pro) -->
-      <geom name="mast_top_plate" type="box" pos="0 0.0550 0.5625" size="0.065 0.055 0.0025" material="plate_alu" contype="0" conaffinity="0"/>
+      <!-- 6. Top Adapter Plate + REAL STEP Bracket (MID360+Gemini, exact 23.0° forward tilt!) -->
+      <geom name="mast_top_plate" type="box" pos="0 0.0900 0.5625" size="0.065 0.055 0.0025" material="plate_alu" contype="0" conaffinity="0"/>
 
-      <body name="integrated_sensor_rig" pos="0 0.0550 0.5650">
-        <geom name="rig_base" type="box" pos="0 0 0.004" size="0.048 0.046 0.004" material="bracket_3dp" mass="0.10" contype="0" conaffinity="0"/>
-        <geom name="rig_rear_leg_l" type="box" pos="-0.036 -0.038 0.038" size="0.005 0.006 0.034" material="bracket_3dp" contype="0" conaffinity="0"/>
-        <geom name="rig_rear_leg_r" type="box" pos="0.036 -0.038 0.038" size="0.005 0.006 0.034" material="bracket_3dp" contype="0" conaffinity="0"/>
-        <geom name="rig_front_wall" type="box" pos="0 0.034 0.018" size="0.046 0.005 0.016" material="bracket_3dp" contype="0" conaffinity="0"/>
+      <body name="integrated_sensor_rig" pos="0 0.0900 0.5650">
+        <geom name="real_bracket_mesh" type="mesh" mesh="bracket_mesh" material="bracket_3dp" mass="0.11" contype="0" conaffinity="0"/>
 
-        <body name="orbbec_gemini_pro" pos="0 0.052 0.018">
-          <geom name="gemini_body" type="box" pos="0 0 0" size="0.045 0.0125 0.0125" material="gemini_mat" mass="0.12" contype="0" conaffinity="0"/>
+        <!-- Orbbec Gemini Pro mounted flush on real bracket front wall (Y_rel=+33.3mm, Z_rel=+18.5mm) -->
+        <body name="orbbec_gemini_pro" pos="0 0.0333 0.0185">
+          <geom name="gemini_body" type="box" pos="0 0 0" size="0.0445 0.0125 0.0125" material="gemini_mat" mass="0.12" contype="0" conaffinity="0"/>
           <geom name="gemini_front_glass" type="box" pos="0 0.013 0" size="0.038 0.001 0.008" material="gemini_lens" contype="0" conaffinity="0"/>
           <camera name="gemini_pro_rgbd" pos="0 0.018 0" xyaxes="1 0 0 0 0 1" fovy="58"/>
         </body>
 
-        <body name="livox_mid360s_tilted" pos="0 -0.002 0.058" euler="-0.52 0 0">
-          <geom name="rig_slope_plate" type="box" pos="0 0 -0.004" size="0.042 0.044 0.004" material="bracket_3dp" contype="0" conaffinity="0"/>
+        <!-- Livox Mid-360s seated flush on real bracket 23.0° sloped face (Y_rel=-9.1mm, Z_rel=+43.7mm) -->
+        <body name="livox_mid360s_tilted" pos="0 -0.0091 0.0437" euler="-0.4014 0 0">
           <geom name="mid360_heatsink" type="box" pos="0 0 0.016" size="0.033 0.033 0.016" material="lidar_silver" mass="0.265" contype="0" conaffinity="0"/>
           <geom name="mid360_dome" type="sphere" pos="0 0 0.034" size="0.029" material="lidar_dome_blue" contype="0" conaffinity="0"/>
           <geom name="mid360_cage_ring" type="cylinder" pos="0 0 0.034" size="0.032 0.003" material="bracket_3dp" contype="0" conaffinity="0"/>
@@ -119,8 +117,8 @@
           <geom name="mid360_cage_arch2" type="capsule" fromto="0.031 0 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0"/>
           <geom name="mid360_cage_arch3" type="capsule" fromto="0 -0.031 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0"/>
           <geom name="mid360_cage_arch4" type="capsule" fromto="0 0.031 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0"/>
-          <geom name="mid360_fov_plane" type="cylinder" pos="0 0 0.044" size="0.46 0.0015" material="fov_mat" contype="0" conaffinity="0"/>
-          <camera name="livox_mid360s_pov" pos="0 0.040 0.044" xyaxes="1 0 0 0 0 1" fovy="65"/>
+          <geom name="mid360_fov_plane" type="cylinder" pos="0 0 0.042" size="0.46 0.0015" material="fov_mat" contype="0" conaffinity="0"/>
+          <camera name="livox_mid360s_pov" pos="0 0.040 0.042" xyaxes="1 0 0 0 0 1" fovy="65"/>
         </body>
       </body>
 

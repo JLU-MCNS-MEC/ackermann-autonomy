@@ -1,6 +1,6 @@
 """
 Drop-in Habitat-Sim configuration & Ackermann kinematics helper
-for the EU 3030-1.8 Ackermann Rover (500x420x300 mm frame, 600x500x720 mm overall).
+for the EU 3030-1.8 Ackermann Rover with REAL MID360+Gemini STEP bracket (23.0° tilt).
 
 Habitat-Sim coordinate convention: +X = Right, +Y = Up, -Z = Forward (meters).
 """
@@ -12,28 +12,26 @@ from typing import Tuple
 
 @dataclass(frozen=True)
 class RoverSpecs:
-    # Envelope & NavMesh
     frame_size_m: Tuple[float, float, float] = (0.50, 0.42, 0.30)
     vehicle_footprint_m: Tuple[float, float] = (0.60, 0.50)
     agent_radius_m: float = 0.35
     agent_height_m: float = 0.75
     max_climb_m: float = 0.03
 
-    # Ackermann geometry
     wheelbase_m: float = 0.435
     track_width_m: float = 0.450
     wheel_radius_m: float = 0.0825
     max_inner_steer_deg: float = 39.0
 
-    # Orbbec Gemini Pro RGB-D sensor (Habitat +X right, +Y up, -Z forward)
-    gemini_pos: Tuple[float, float, float] = (0.0, 0.583, -0.142)
+    # Orbbec Gemini Pro RGB-D sensor (exact from MID360和Gemini倾斜固定支架.STEP)
+    gemini_pos: Tuple[float, float, float] = (0.0, 0.5835, -0.1233)
     gemini_ori: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     gemini_res: Tuple[int, int] = (480, 640)  # (H, W)
     gemini_hfov_deg: float = 70.0
 
-    # Livox Mid-360s 3D LiDAR (tilted 30° forward around +X)
-    lidar_pos: Tuple[float, float, float] = (0.0, 0.655, -0.090)
-    lidar_ori: Tuple[float, float, float] = (-0.5236, 0.0, 0.0)
+    # Livox Mid-360s 3D LiDAR (exact 23.0° = -0.4014 rad forward tilt from STEP!)
+    lidar_pos: Tuple[float, float, float] = (0.0, 0.6474, -0.0973)
+    lidar_ori: Tuple[float, float, float] = (-0.4014, 0.0, 0.0)
     lidar_vfov_deg: Tuple[float, float] = (-7.0, 52.0)
 
 
@@ -41,10 +39,7 @@ SPECS = RoverSpecs()
 
 
 def ackermann_step(x: float, z: float, yaw: float, v_mps: float, inner_steer_deg: float, dt: float):
-    """
-    Propagate 2D rover pose (x, z, yaw) in Habitat's horizontal XZ plane (-Z forward)
-    strictly respecting the ±39° physical steering limit (non-holonomic).
-    """
+    """Propagate 2D rover pose (x, z, yaw) in Habitat XZ plane (-Z forward) with ±39° limit."""
     clamped = max(-SPECS.max_inner_steer_deg, min(SPECS.max_inner_steer_deg, inner_steer_deg))
     if abs(clamped) < 1e-3:
         omega = 0.0
@@ -55,7 +50,6 @@ def ackermann_step(x: float, z: float, yaw: float, v_mps: float, inner_steer_deg
         omega = (v_mps / r_center) * (1.0 if clamped > 0 else -1.0)
 
     yaw_new = yaw + omega * dt
-    # In Habitat, yaw=0 faces -Z; positive yaw turns left (CCW around +Y)
     x_new = x - v_mps * math.sin(yaw_new) * dt
     z_new = z - v_mps * math.cos(yaw_new) * dt
     return x_new, z_new, yaw_new

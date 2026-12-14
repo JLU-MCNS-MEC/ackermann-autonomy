@@ -28,23 +28,22 @@
     </collision>
   </link>
 
-  <!-- Orbbec Gemini Pro RGB-D Camera Frame (+Y forward, +Z up) -->
+  <!-- Orbbec Gemini Pro RGB-D Camera Frame (exact from real STEP bracket) -->
   <link name="gemini_pro_link"/>
   <joint name="gemini_pro_joint" type="fixed">
     <parent link="base_link"/>
     <child link="gemini_pro_link"/>
-    <origin xyz="0.0 0.1420 0.5830" rpy="0 0 0"/>
+    <origin xyz="0.0 0.1233 0.5835" rpy="0 0 0"/>
   </joint>
 
-  <!-- Livox Mid-360s 3D LiDAR Frame (tilted 30 deg forward around +X) -->
+  <!-- Livox Mid-360s 3D LiDAR Frame (exact 23.0 deg forward pitch from real STEP bracket) -->
   <link name="livox_mid360s_link"/>
   <joint name="livox_mid360s_joint" type="fixed">
     <parent link="base_link"/>
     <child link="livox_mid360s_link"/>
-    <origin xyz="0.0 0.0900 0.6550" rpy="-0.5236 0 0"/>
+    <origin xyz="0.0 0.0973 0.6474" rpy="-0.4014 0 0"/>
   </joint>
 
-  <!-- Front Left Steering + Wheel (±39° physical limit) -->
   <link name="steer_fl_link">
     <inertial><mass value="0.35"/><inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/></inertial>
   </link>
@@ -57,23 +56,13 @@
   </joint>
   <link name="wheel_fl_link">
     <inertial><mass value="0.85"/><inertia ixx="0.003" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.002"/></inertial>
-    <visual>
-      <geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry>
-      <material name="rubber"/>
-    </visual>
-    <collision>
-      <origin rpy="0 1.5708 0"/>
-      <geometry><cylinder radius="0.0825" length="0.050"/></geometry>
-    </collision>
+    <visual><geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry><material name="rubber"/></visual>
+    <collision><origin rpy="0 1.5708 0"/><geometry><cylinder radius="0.0825" length="0.050"/></geometry></collision>
   </link>
   <joint name="wheel_fl_joint" type="continuous">
-    <parent link="steer_fl_link"/>
-    <child link="wheel_fl_link"/>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
-    <axis xyz="1 0 0"/>
+    <parent link="steer_fl_link"/><child link="wheel_fl_link"/><origin xyz="0 0 0" rpy="0 0 0"/><axis xyz="1 0 0"/>
   </joint>
 
-  <!-- Front Right Steering + Wheel (±39° physical limit) -->
   <link name="steer_fr_link">
     <inertial><mass value="0.35"/><inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/></inertial>
   </link>
@@ -86,57 +75,28 @@
   </joint>
   <link name="wheel_fr_link">
     <inertial><mass value="0.85"/><inertia ixx="0.003" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.002"/></inertial>
-    <visual>
-      <geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry>
-      <material name="rubber"/>
-    </visual>
-    <collision>
-      <origin rpy="0 1.5708 0"/>
-      <geometry><cylinder radius="0.0825" length="0.050"/></geometry>
-    </collision>
+    <visual><geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry><material name="rubber"/></visual>
+    <collision><origin rpy="0 1.5708 0"/><geometry><cylinder radius="0.0825" length="0.050"/></geometry></collision>
   </link>
   <joint name="wheel_fr_joint" type="continuous">
-    <parent link="steer_fr_link"/>
-    <child link="wheel_fr_link"/>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
-    <axis xyz="1 0 0"/>
+    <parent link="steer_fr_link"/><child link="wheel_fr_link"/><origin xyz="0 0 0" rpy="0 0 0"/><axis xyz="1 0 0"/>
   </joint>
 
-  <!-- Rear Left Wheel -->
   <link name="wheel_rl_link">
     <inertial><mass value="0.85"/><inertia ixx="0.003" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.002"/></inertial>
-    <visual>
-      <geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry>
-      <material name="rubber"/>
-    </visual>
-    <collision>
-      <origin rpy="0 1.5708 0"/>
-      <geometry><cylinder radius="0.0825" length="0.050"/></geometry>
-    </collision>
+    <visual><geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry><material name="rubber"/></visual>
+    <collision><origin rpy="0 1.5708 0"/><geometry><cylinder radius="0.0825" length="0.050"/></geometry></collision>
   </link>
   <joint name="wheel_rl_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="wheel_rl_link"/>
-    <origin xyz="-0.2250 -0.2175 0.0825" rpy="0 0 0"/>
-    <axis xyz="1 0 0"/>
+    <parent link="base_link"/><child link="wheel_rl_link"/><origin xyz="-0.2250 -0.2175 0.0825" rpy="0 0 0"/><axis xyz="1 0 0"/>
   </joint>
 
-  <!-- Rear Right Wheel -->
   <link name="wheel_rr_link">
     <inertial><mass value="0.85"/><inertia ixx="0.003" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.002"/></inertial>
-    <visual>
-      <geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry>
-      <material name="rubber"/>
-    </visual>
-    <collision>
-      <origin rpy="0 1.5708 0"/>
-      <geometry><cylinder radius="0.0825" length="0.050"/></geometry>
-    </collision>
+    <visual><geometry><mesh filename="meshes/wheel.stl" scale="0.001 0.001 0.001"/></geometry><material name="rubber"/></visual>
+    <collision><origin rpy="0 1.5708 0"/><geometry><cylinder radius="0.0825" length="0.050"/></geometry></collision>
   </link>
   <joint name="wheel_rr_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="wheel_rr_link"/>
-    <origin xyz="0.2250 -0.2175 0.0825" rpy="0 0 0"/>
-    <axis xyz="1 0 0"/>
+    <parent link="base_link"/><child link="wheel_rr_link"/><origin xyz="0.2250 -0.2175 0.0825" rpy="0 0 0"/><axis xyz="1 0 0"/>
   </joint>
 </robot>
