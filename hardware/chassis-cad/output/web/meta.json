@@ -1,0 +1,21 @@
+{
+  "frame": {
+    "L": 500.0,
+    "W": 420.0,
+    "H": 300.0
+  },
+  "vehicle": {
+    "L": 600.0,
+    "W": 500.0,
+    "H": 300.0
+  },
+  "wheelbase": 460.0,
+  "track": 450.0,
+  "wheelD": 140.0,
+  "wheelW": 50.0,
+  "wheelZ": 70.0,
+  "steerMax": 39.0,
+  "lowerW": 260.0,
+  "lowerZ": 80.0,
+  "profile": "EU 3030-1.8"
+}

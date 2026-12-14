@@ -1,0 +1,167 @@
+{
+  "envelope_frame_mm": {
+    "L": 500.0,
+    "W": 420.0,
+    "H": 300.0
+  },
+  "envelope_vehicle_mm": {
+    "L": 600.0,
+    "W": 500.0,
+    "H": 300.0
+  },
+  "lower_layout": {
+    "mid_full_width_mm": 420.0,
+    "mid_crossbeams_y_mm": [
+      -75.0,
+      75.0
+    ],
+    "front_rear_spine_width_mm": 180.0,
+    "ground_clearance_mm": 85.0
+  },
+  "profile": {
+    "series": "EU 3030",
+    "wall_mm": 1.8,
+    "slot_mm": 8.0
+  },
+  "ackermann": {
+    "wheelbase_mm": 435.0,
+    "track_mm": 450.0,
+    "wheel_diameter_mm": 165.0,
+    "wheel_width_mm": 50.0,
+    "max_inner_steer_deg": 39.0,
+    "ackermann_outer_deg": 23.78,
+    "min_inner_turn_radius_mm": 537.2,
+    "min_center_turn_radius_mm": 792.6
+  },
+  "clearance_check_39deg": {
+    "collision_count": 0,
+    "min_clearance_mm": 45.02,
+    "closest_pair": [
+      "Wheel_RL",
+      "D01_下层中部外纵梁_L"
+    ],
+    "status": "PASS"
+  },
+  "total_beam_count": 26,
+  "total_length_mm": 5880.0,
+  "total_length_with_10pct_margin_m": 6.47,
+  "est_aluminum_mass_kg": 5.0,
+  "cut_list": [
+    {
+      "code": "U01",
+      "spec": "EU 3030-1.8",
+      "length_mm": 500.0,
+      "qty": 2,
+      "names": [
+        "上层主纵梁_L",
+        "上层主纵梁_R"
+      ],
+      "tag": "upper"
+    },
+    {
+      "code": "U02",
+      "spec": "EU 3030-1.8",
+      "length_mm": 360.0,
+      "qty": 2,
+      "names": [
+        "上层后横梁",
+        "上层前横梁"
+      ],
+      "tag": "upper"
+    },
+    {
+      "code": "U03",
+      "spec": "EU 3030-1.8",
+      "length_mm": 360.0,
+      "qty": 2,
+      "names": [
+        "上层中后横梁",
+        "上层中前横梁"
+      ],
+      "tag": "upper"
+    },
+    {
+      "code": "D01",
+      "spec": "EU 3030-1.8",
+      "length_mm": 180.0,
+      "qty": 2,
+      "names": [
+        "下层中部外纵梁_L",
+        "下层中部外纵梁_R"
+      ],
+      "tag": "lower"
+    },
+    {
+      "code": "D02",
+      "spec": "EU 3030-1.8",
+      "length_mm": 360.0,
+      "qty": 2,
+      "names": [
+        "下层中后全宽横梁",
+        "下层中前全宽横梁"
+      ],
+      "tag": "lower"
+    },
+    {
+      "code": "D03",
+      "spec": "EU 3030-1.8",
+      "length_mm": 120.0,
+      "qty": 2,
+      "names": [
+        "下层中央纵梁_中_L",
+        "下层中央纵梁_中_R"
+      ],
+      "tag": "lower"
+    },
+    {
+      "code": "D04",
+      "spec": "EU 3030-1.8",
+      "length_mm": 160.0,
+      "qty": 4,
+      "names": [
+        "下层中央纵梁_前_L",
+        "下层中央纵梁_后_L",
+        "下层中央纵梁_前_R",
+        "下层中央纵梁_后_R"
+      ],
+      "tag": "lower"
+    },
+    {
+      "code": "D05",
+      "spec": "EU 3030-1.8",
+      "length_mm": 120.0,
+      "qty": 2,
+      "names": [
+        "下层前窄横梁",
+        "下层后窄横梁"
+      ],
+      "tag": "lower"
+    },
+    {
+      "code": "V01",
+      "spec": "EU 3030-1.8",
+      "length_mm": 155.0,
+      "qty": 4,
+      "names": [
+        "端立柱_后左",
+        "端立柱_后右",
+        "端立柱_前左",
+        "端立柱_前右"
+      ],
+      "tag": "pillar"
+    },
+    {
+      "code": "V02",
+      "spec": "EU 3030-1.8",
+      "length_mm": 155.0,
+      "qty": 4,
+      "names": [
+        "外侧中立柱_中后左",
+        "外侧中立柱_中后右",
+        "外侧中立柱_中前左",
+        "外侧中立柱_中前右"
+      ],
+      "tag": "pillar"
+    }
+  ]
+}
