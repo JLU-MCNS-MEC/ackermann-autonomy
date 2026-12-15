@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Livox 高密度点云
+Comment=查看原始高密度雷达点云并对照 FAST-LIO2 输出
+Exec=@WORKSPACE@/start-livox-dense-view.sh
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false

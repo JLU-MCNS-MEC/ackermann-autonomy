@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=离线高清纹理贴图
+Comment=从已保存的高清关键帧生成带照片纹理的三维场景
+Exec=@WORKSPACE@/camera/start-offline-texture.sh
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false

@@ -1,0 +1,32 @@
+{
+  "saved_at": "2026-12-13T21:35:02.577104+08:00",
+  "world_frame": "camera_init",
+  "geometry_source": "livox",
+  "camera_streams": [
+    "rgb"
+  ],
+  "rgb_size": [
+    2560,
+    1440
+  ],
+  "texture_keyframes": 208,
+  "lidar_voxel_m": 0.01,
+  "lidar_points": 6073791,
+  "lidar_colouring": {
+    "points": 6073791,
+    "measured": 2561297,
+    "history_filled": 1383845,
+    "direct_filled": 138558,
+    "better_views": 1234058,
+    "history_improved": 1097385,
+    "new_pending": 1525,
+    "patch_pending": 135,
+    "replay_pending": 0,
+    "oldest_new_ms": 267.097365,
+    "oldest_patch_ms": 267.097365,
+    "replay_ms": 0.0,
+    "views_processed": 428
+  },
+  "mesh_vertices": 181210,
+  "mesh_faces": 224792
+}

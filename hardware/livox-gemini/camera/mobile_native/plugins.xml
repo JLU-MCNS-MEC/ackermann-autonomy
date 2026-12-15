@@ -1,0 +1,6 @@
+<library path="mobile_display">
+  <class name="mobile_native/DenseMap" type="mobile_native::DenseMap" base_class_type="rviz_common::Display">
+    <description>Colored points from the mobile mapper, with incremental color updates.</description>
+    <message_type>std_msgs/msg/UInt32MultiArray</message_type>
+  </class>
+</library>

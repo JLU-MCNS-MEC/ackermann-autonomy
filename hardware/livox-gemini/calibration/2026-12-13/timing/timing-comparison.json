@@ -1,0 +1,58 @@
+[
+  {
+    "trajectory": {
+      "state": "repeatable",
+      "convention": "match an event at t_livox against t_rgb = t_livox + lag",
+      "rgb_minus_livox_event_time_ms": 26.0,
+      "first_half_lag_ms": 22.0,
+      "second_half_lag_ms": 32.0,
+      "depth_residual_rms_mm": 3.4,
+      "matched_motion_samples": 114
+    },
+    "point_plane_ms": 30,
+    "halves_ms": [
+      30,
+      31
+    ],
+    "motion_points": 3499,
+    "rgb_board_frames": 667,
+    "lidar_board_samples": 287,
+    "recording": "motion-01",
+    "trajectory_rms_mm": {
+      "20": 3.5201,
+      "28": 3.4068
+    },
+    "point_plane_robust_loss": {
+      "20": 2.2929,
+      "28": 2.24514
+    }
+  },
+  {
+    "trajectory": {
+      "state": "repeatable",
+      "convention": "match an event at t_livox against t_rgb = t_livox + lag",
+      "rgb_minus_livox_event_time_ms": 28.0,
+      "first_half_lag_ms": 26.0,
+      "second_half_lag_ms": 28.0,
+      "depth_residual_rms_mm": 3.4,
+      "matched_motion_samples": 180
+    },
+    "point_plane_ms": 27,
+    "halves_ms": [
+      26,
+      27
+    ],
+    "motion_points": 3286,
+    "rgb_board_frames": 697,
+    "lidar_board_samples": 285,
+    "recording": "motion-02",
+    "trajectory_rms_mm": {
+      "20": 3.6592,
+      "28": 3.4281
+    },
+    "point_plane_robust_loss": {
+      "20": 2.28468,
+      "28": 2.21789
+    }
+  }
+]

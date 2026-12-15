@@ -1,0 +1,28 @@
+{
+  "state": "validated",
+  "convention": "t_livox = t_camera_host_receive - camera_minus_livox_ms",
+  "rgb_minus_livox_ms": 20.0,
+  "depth_minus_livox_ms": 38.0,
+  "rgb": {
+    "state": "repeatable",
+    "convention": "match an event at t_livox against t_rgb = t_livox + lag",
+    "rgb_minus_livox_event_time_ms": 20.0,
+    "first_half_lag_ms": 18.0,
+    "second_half_lag_ms": 22.0,
+    "depth_residual_rms_mm": 3.3,
+    "matched_motion_samples": 181
+  },
+  "depth": {
+    "state": "repeatable",
+    "convention": "match an event at t_livox against t_rgb = t_livox + lag",
+    "rgb_minus_livox_event_time_ms": 38.0,
+    "first_half_lag_ms": 36.0,
+    "second_half_lag_ms": 40.0,
+    "depth_residual_rms_mm": 3.4,
+    "matched_motion_samples": 181
+  },
+  "rgb_board_frames": 346,
+  "depth_board_frames": 693,
+  "lidar_board_samples": 534,
+  "capture": "camera/captures/sync-rgbd-motion-20261207064035"
+}

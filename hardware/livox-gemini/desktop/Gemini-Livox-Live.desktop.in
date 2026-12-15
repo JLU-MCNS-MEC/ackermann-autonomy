@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Gemini + Livox 实时彩色点云
+Comment=显示两台设备采集的实时彩色点云
+Exec=@WORKSPACE@/camera/start-live-fusion.sh
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false
+StartupWMClass=rviz2

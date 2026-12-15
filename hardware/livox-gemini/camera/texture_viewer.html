@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>离线高清纹理场景</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #111b25; color: #eaf0f6; font: 15px system-ui, sans-serif }
+  header { height: 72px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 22px; background: #1a2a3a }
+  h1 { font-size: 21px; margin: 0 0 4px }
+  p { margin: 0; color: #b0c4d1; font-size: 13px }
+  button { background: #b9ecda; color: #10372d; border: 0; border-radius: 5px; padding: 8px 12px; font: inherit; cursor: pointer; white-space: nowrap }
+  canvas { display: block; width: 100%; height: calc(100vh - 72px); touch-action: none; outline-offset: -4px }
+  #status { position: fixed; left: 20px; bottom: 18px; background: #1a2a3a; padding: 7px 10px; border-radius: 5px; pointer-events: none }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>离线高清纹理场景</h1><p id="summary"></p></div>
+  <button id="reset" type="button" disabled>重置视角</button>
+</header>
+<canvas tabindex="0" aria-label="高清纹理三维模型。拖动或使用方向键旋转，滚轮缩放。"></canvas>
+<p role="status" id="status">正在加载三维纹理</p>
+<script>
+"use strict";
+const info = __VIEW__;
+const canvas = document.querySelector("canvas");
+const status = document.querySelector("#status");
+const reset = document.querySelector("#reset");
+const count = n => n.toLocaleString("zh-CN");
+document.querySelector("#summary").textContent =
+    count(info.views) + " 张高清照片 · " + count(info.textured) + " / " + count(info.triangles) + " 个三角面已贴图";
+
+async function start() {
+    const gl = canvas.getContext("webgl", { alpha: false, antialias: true });
+    if (!gl || !gl.getExtension("OES_element_index_uint")) throw new Error("浏览器需要支持 WebGL 和 32 位网格索引。");
+
+    const binary = atob("__GLB__");
+    const raw = new Uint8Array(binary.length);
+    for (let i = 0; i < raw.length; i++) raw[i] = binary.charCodeAt(i);
+    const header = new DataView(raw.buffer);
+    if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2) {
+        throw new Error("纹理模型格式错误。");
+    }
+    const jsonLength = header.getUint32(12, true);
+    const model = JSON.parse(new TextDecoder().decode(raw.subarray(20, 20 + jsonLength)));
+    const base = 28 + jsonLength;
+    const accessor = (id, Type, size) => {
+        const a = model.accessors[id], v = model.bufferViews[a.bufferView];
+        return new Type(raw.buffer, base + v.byteOffset, a.count * size);
+    };
+
+    function shader(type, source) {
+        const result = gl.createShader(type);
+        gl.shaderSource(result, source);
+        gl.compileShader(result);
+        if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(result));
+        return result;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, "attribute vec3 p;"
+        + "attribute vec3 c; attribute vec2 uv; varying vec3 tint; varying vec2 texcoord;"
+        + "uniform vec3 target; uniform vec2 angles; uniform float distance, aspect;"
+        + "void main(){ vec3 q=p-target; float sy=sin(angles.x),cy=cos(angles.x),sx=sin(angles.y),cx=cos(angles.y);"
+        + "vec3 r=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z);"
+        + "vec3 v=vec3(r.x,cx*r.y-sx*r.z,sx*r.y+cx*r.z-distance);"
+        + "gl_Position=vec4(2.16*v.x/aspect,2.16*v.y,-1.0002*v.z-0.06,-v.z);"
+        + "tint=c;texcoord=uv;}"));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, "precision mediump float;"
+        + "varying vec3 tint; varying vec2 texcoord; uniform sampler2D photo; uniform bool textured;"
+        + "void main(){gl_FragColor=textured?texture2D(photo,texcoord):vec4(tint,1.0);}"));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+
+    const attr = Object.fromEntries(["p", "c", "uv"].map(name => [name, gl.getAttribLocation(program, name)]));
+    const uniform = Object.fromEntries(["target", "angles", "distance", "aspect", "photo", "textured"]
+        .map(name => [name, gl.getUniformLocation(program, name)]));
+    function buffer(target, values) {
+        const id = gl.createBuffer();
+        gl.bindBuffer(target, id);
+        gl.bufferData(target, values, gl.STATIC_DRAW);
+        return id;
+    }
+    function bind(name, id, size, type, normalized) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, id);
+        gl.enableVertexAttribArray(attr[name]);
+        gl.vertexAttribPointer(attr[name], size, type, normalized, 0, 0);
+    }
+
+    const textures = [];
+    const primitives = [];
+    for (const p of model.meshes[0].primitives) {
+        const a = p.attributes;
+        const index = accessor(p.indices, Uint32Array, 1);
+        let texture = null;
+        const imageIndex = model.materials[p.material].pbrMetallicRoughness.baseColorTexture?.index;
+        if (imageIndex !== undefined) {
+            if (!textures[imageIndex]) {
+                const image = model.images[model.textures[imageIndex].source];
+                const view = model.bufferViews[image.bufferView];
+                const blob = new Blob([raw.subarray(base + view.byteOffset, base + view.byteOffset + view.byteLength)],
+                                      { type: image.mimeType });
+                const bitmap = await createImageBitmap(blob);
+                texture = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bitmap);
+                bitmap.close();
+                textures[imageIndex] = texture;
+            } else {
+                texture = textures[imageIndex];
+            }
+        }
+        primitives.push({
+            positions: buffer(gl.ARRAY_BUFFER, accessor(a.POSITION, Float32Array, 3)),
+            uv: texture && buffer(gl.ARRAY_BUFFER, accessor(a.TEXCOORD_0, Float32Array, 2)),
+            color: !texture && buffer(gl.ARRAY_BUFFER, accessor(a.COLOR_0, Uint8Array, 3)),
+            index: buffer(gl.ELEMENT_ARRAY_BUFFER, index), length: index.length, texture,
+        });
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(.066, .105, .145, 1);
+    gl.uniform1i(uniform.photo, 0);
+    gl.uniform3fv(uniform.target, info.view.target);
+    let yaw = info.view.yaw, pitch = info.view.pitch, zoom = 1;
+
+    function draw() {
+        const scale = Math.min(devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(canvas.clientWidth * scale));
+        const h = Math.max(1, Math.round(canvas.clientHeight * scale));
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        gl.viewport(0, 0, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform2f(uniform.angles, yaw, pitch);
+        gl.uniform1f(uniform.distance, Math.max(info.view.span, .8) * zoom);
+        gl.uniform1f(uniform.aspect, w / h);
+        for (const p of primitives) {
+            bind("p", p.positions, 3, gl.FLOAT, false);
+            gl.uniform1i(uniform.textured, p.texture ? 1 : 0);
+            if (p.texture) {
+                gl.disableVertexAttribArray(attr.c);
+                bind("uv", p.uv, 2, gl.FLOAT, false);
+                gl.bindTexture(gl.TEXTURE_2D, p.texture);
+            } else {
+                gl.disableVertexAttribArray(attr.uv);
+                bind("c", p.color, 3, gl.UNSIGNED_BYTE, true);
+            }
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.index);
+            gl.drawElements(gl.TRIANGLES, p.length, gl.UNSIGNED_INT, 0);
+        }
+    }
+    function rotate(dx, dy) {
+        yaw += dx * .008;
+        pitch = Math.max(-1.48, Math.min(1.48, pitch + dy * .008));
+        draw();
+    }
+    canvas.addEventListener("pointerdown", e => canvas.setPointerCapture(e.pointerId));
+    canvas.addEventListener("pointermove", e => {
+        if (canvas.hasPointerCapture(e.pointerId)) rotate(e.movementX, e.movementY);
+    });
+    canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        zoom = Math.max(.35, Math.min(4, zoom * Math.exp(e.deltaY * .0012)));
+        draw();
+    }, { passive: false });
+    canvas.addEventListener("keydown", e => {
+        const axes = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] };
+        if (axes[e.key]) { e.preventDefault(); rotate(...axes[e.key]); }
+    });
+    reset.disabled = false;
+    reset.addEventListener("click", () => { yaw = info.view.yaw; pitch = info.view.pitch; zoom = 1; draw(); });
+    new ResizeObserver(draw).observe(canvas);
+    draw();
+    status.textContent = "拖动旋转 · 滚轮缩放";
+}
+start().catch(error => { status.textContent = error.message; console.error(error); });
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Pro · 彩色三维场景</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101923; color: #f4f7fa; }
+  body { margin: 0; min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 17px 24px; background: #172637; }
+  h1 { font-size: clamp(18px, 3vw, 26px); margin: 0 0 4px; }
+  p { font-size: 14px; margin: 0; color: #bbccdb; }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; background: #b5ead0; color: #0b2320; border: 0; border-radius: 6px; padding: 9px 15px; cursor: pointer; }
+  button:focus-visible, canvas:focus-visible { outline: 2px solid #9fead0; outline-offset: -2px; }
+  main { min-height: 65vh; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; min-height: 65vh; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  aside { position: absolute; bottom: 20px; left: 20px; padding: 8px 12px; background: #172637; border-radius: 6px; color: #d3e3ee; font-size: 13px; pointer-events: none; }
+  #preview { display: block; width: 100%; height: 100%; object-fit: contain; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Gemini Pro · 彩色三维场景</h1>
+    <p id="geometry">相机单视角实拍重建</p>
+  </div>
+  <nav aria-label="查看方式">
+    <button id="mode" type="button" hidden>查看点云</button>
+    <button id="lidar" type="button" aria-pressed="false" hidden>显示雷达点云</button>
+    <button id="reset" type="button">重置视角</button>
+  </nav>
+</header>
+<main>
+  <canvas tabindex="0" aria-label="可旋转的彩色三维场景。拖动或使用方向键旋转，滚轮缩放。"></canvas>
+  <img id="preview" hidden src="data:image/png;base64,__PREVIEW_DATA__" alt="同一组彩色深度数据生成的场景预览">
+  <aside id="controls">拖动旋转 · 滚轮缩放</aside>
+</main>
+<script>
+"use strict";
+const scene = __SCENE_DATA__;
+const canvas = document.querySelector("canvas");
+const reset = document.querySelector("#reset");
+const mode = document.querySelector("#mode");
+const lidar = document.querySelector("#lidar");
+const count = value => value.toLocaleString("zh-CN");
+if (scene.pointCount !== undefined) {
+    const title = scene.title || "Gemini + Livox 三维场景";
+    document.title = title;
+    document.querySelector("h1").textContent = title;
+    document.querySelector("#geometry").textContent =
+        "表面网格 " + count(scene.faceCount) + " 个三角面" +
+        (scene.pointCount ? " · 雷达 " + count(scene.pointCount) + " 个点" : "");
+} else {
+    document.querySelector("#geometry").textContent =
+        "相机单视角实拍重建 · " + count(scene.vertexCount) + " 个彩色顶点";
+}
+
+function bytes(encoded) {
+    const binary = atob(encoded);
+    const data = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
+    return data;
+}
+
+try {
+    const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+    if (!gl) throw Error("WebGL unavailable");
+
+    function shader(type, source) {
+        const compiled = gl.createShader(type);
+        gl.shaderSource(compiled, source);
+        gl.compileShader(compiled);
+        if (!gl.getShaderParameter(compiled, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(compiled));
+        return compiled;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, String.raw`
+        attribute vec3 position;
+        attribute vec3 color;
+        uniform vec3 target;
+        uniform vec2 angles;
+        uniform float distance;
+        uniform float aspect;
+        varying vec3 surfaceColor;
+        void main() {
+            vec3 p = (position - target) * vec3(1.0, -1.0, -1.0);
+            float sy = sin(angles.x), cy = cos(angles.x);
+            float sx = sin(angles.y), cx = cos(angles.y);
+            vec3 yRotated = vec3(cy*p.x + sy*p.z, p.y, -sy*p.x + cy*p.z);
+            vec3 view = vec3(yRotated.x, cx*yRotated.y - sx*yRotated.z,
+                             sx*yRotated.y + cx*yRotated.z - distance);
+            gl_Position = vec4(2.16*view.x/aspect, 2.16*view.y, -1.004*view.z - 0.10, -view.z);
+            gl_PointSize = 2.0;
+            surfaceColor = color;
+        }`));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, String.raw`
+        precision mediump float;
+        varying vec3 surfaceColor;
+        void main() { gl_FragColor = vec4(surfaceColor, 1.0); }`));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+
+    function attribute(name, data, type, normalized) {
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        const location = gl.getAttribLocation(program, name);
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, 3, type, normalized, 0, 0);
+    }
+
+    attribute("position", new Float32Array(bytes(scene.positions).buffer), gl.FLOAT, false);
+    attribute("color", bytes(scene.colors), gl.UNSIGNED_BYTE, true);
+    const wide = scene.indexBits === 32;
+    if (wide && !gl.getExtension("OES_element_index_uint")) throw Error("32-bit indices unavailable");
+    const indexType = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    const indices = bytes(scene.faces).buffer;
+    const faces = wide ? new Uint32Array(indices) : new Uint16Array(indices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.065, 0.102, 0.145, 1);
+    const target = gl.getUniformLocation(program, "target");
+    const angles = gl.getUniformLocation(program, "angles");
+    const distance = gl.getUniformLocation(program, "distance");
+    const aspect = gl.getUniformLocation(program, "aspect");
+    const fused = scene.pointCount !== undefined;
+    const [initialYaw, initialPitch] = scene.viewAngles ?? (fused ? [0, 0] : [0.12, -0.07]);
+    let yaw = initialYaw, pitch = initialPitch, zoom = 1, showPoints = false;
+    let showLidar = fused && (scene.showLidar || !scene.independentLidar || !scene.depthCount);
+    const pointsLabel = scene.independentLidar ? "查看彩色点云" : "查看点云";
+    mode.hidden = !fused || !scene.depthCount;
+    mode.textContent = pointsLabel;
+    mode.addEventListener("click", () => {
+        showPoints = !showPoints;
+        mode.textContent = showPoints ? "查看网格" : pointsLabel;
+        draw();
+    });
+    lidar.hidden = !scene.independentLidar || !scene.pointCount || !scene.depthCount;
+    lidar.textContent = showLidar ? "隐藏雷达点云" : "显示雷达点云";
+    lidar.setAttribute("aria-pressed", String(showLidar));
+    lidar.addEventListener("click", () => {
+        showLidar = !showLidar;
+        lidar.setAttribute("aria-pressed", String(showLidar));
+        lidar.textContent = showLidar ? "隐藏雷达点云" : "显示雷达点云";
+        draw();
+    });
+
+    function draw() {
+        const scale = Math.min(devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+        const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+        }
+        gl.viewport(0, 0, width, height);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform3fv(target, scene.target);
+        gl.uniform2f(angles, yaw, pitch);
+        gl.uniform1f(distance, scene.distance * zoom);
+        gl.uniform1f(aspect, width / height);
+        if (showPoints) {
+            gl.drawArrays(gl.POINTS, 0, scene.depthCount);
+        } else {
+            gl.drawElements(gl.TRIANGLES, faces.length, indexType, 0);
+        }
+        if (showLidar) gl.drawArrays(gl.POINTS, scene.depthCount, scene.pointCount);
+    }
+
+    function orbit(dx, dy) {
+        yaw += dx * 0.008;
+        pitch = Math.max(-1.48, Math.min(1.48, pitch + dy * 0.008));
+        draw();
+    }
+    canvas.addEventListener("pointerdown", event => canvas.setPointerCapture(event.pointerId));
+    canvas.addEventListener("pointermove", event => {
+        if (canvas.hasPointerCapture(event.pointerId)) orbit(event.movementX, event.movementY);
+    });
+    canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        zoom = Math.max(0.40, Math.min(3.5, zoom * Math.exp(event.deltaY * 0.0012)));
+        draw();
+    }, { passive: false });
+    canvas.addEventListener("keydown", event => {
+        const directions = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] };
+        if (directions[event.key]) {
+            event.preventDefault();
+            orbit(...directions[event.key]);
+        }
+    });
+    reset.addEventListener("click", () => { yaw = initialYaw; pitch = initialPitch; zoom = 1; draw(); });
+    new ResizeObserver(draw).observe(canvas);
+    draw();
+} catch (error) {
+    canvas.hidden = true;
+    reset.hidden = true;
+    mode.hidden = true;
+    lidar.hidden = true;
+    document.querySelector("#preview").hidden = false;
+    document.querySelector("#controls").textContent = "静态预览";
+    console.warn(error);
+}
+</script>
+</body>
+</html>

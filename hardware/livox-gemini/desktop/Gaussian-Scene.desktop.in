@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=三维高斯泼溅
+Comment=用移动建图的 RGB 关键帧和位姿训练并浏览高斯场景
+Exec=@WORKSPACE@/camera/start-gaussian-scene.sh
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false

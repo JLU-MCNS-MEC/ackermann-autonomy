@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FAST-LIO2 点云
+Comment=启动实时点云和里程计可视化
+Exec="@WORKSPACE@/start-pointcloud.sh"
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false
+StartupWMClass=rviz2

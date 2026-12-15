@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三维高斯泼溅</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#111519;color:#eee;font:15px system-ui}header{display:flex;align-items:center;gap:16px;padding:12px 18px;min-height:56px}button{margin-left:auto;padding:6px 15px;cursor:pointer}canvas{display:block;width:100%;height:calc(100vh - 58px);touch-action:none}#status{color:#bec9cc}</style>
+<header><strong>三维高斯泼溅</strong><span id="status">正在载入</span><button id="reset">回到拍摄视角</button></header><canvas></canvas>
+<script>
+const meta=__CAMERA__, canvas=document.querySelector('canvas'), statusLine=document.querySelector('#status');
+try {
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false});
+if(!gl) throw Error('需要浏览器启用 WebGL 2');
+const vertices=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 c;
+layout(location=4) in vec4 color;layout(location=5) in vec3 shr;layout(location=6) in vec3 shg;layout(location=7) in vec3 shb;
+uniform mat3 view; uniform vec3 eye; uniform vec4 intr; uniform vec2 size;
+out vec2 local;out vec4 tint;
+void main(){
+ vec3 delta=pos-eye, p=view*delta;
+ if(p.z<0.04){gl_Position=vec4(3,3,0,1);return;}
+ vec2 center=intr.xy*p.xy/p.z+intr.zw;
+ vec3 jx=vec3(1.,0.,-p.x/p.z)*intr.x/p.z, jy=vec3(0.,1.,-p.y/p.z)*intr.y/p.z;
+ mat3 ax=view*mat3(a,b,c);vec3 dx=jx*ax,dy=jy*ax;
+ float xx=dot(dx,dx)+.3, yy=dot(dy,dy)+.3,xy=dot(dx,dy);
+ float mid=.5*(xx+yy),r=length(vec2(.5*(xx-yy),xy)),l=mid+r;
+ vec2 axis=abs(xy)>1e-7?normalize(vec2(xy,l-xx)):(xx>=yy?vec2(1,0):vec2(0,1));
+ local=3.*vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
+ vec2 px=center+axis*min(sqrt(l),2048.)*local.x+vec2(-axis.y,axis.x)*min(sqrt(max(mid-r,.01)),2048.)*local.y;
+ gl_Position=vec4((px/size*2.-1.)*vec2(1,-1),0,1);
+ vec3 dir=normalize(delta), basis=.48860251*vec3(-dir.y,dir.z,-dir.x);
+ tint=vec4(max(color.rgb+vec3(dot(shr,basis),dot(shg,basis),dot(shb,basis)),0.),color.a);
+}`;
+const fragments=`#version 300 es
+precision highp float;in vec2 local;in vec4 tint;out vec4 pixel;
+void main(){float alpha=min(.99,tint.a*exp(-.5*dot(local,local)));if(alpha<.0039)discard;pixel=vec4(tint.rgb*alpha,alpha);}`;
+const program=gl.createProgram();
+for(const [type,source] of [[gl.VERTEX_SHADER,vertices],[gl.FRAGMENT_SHADER,fragments]]){
+ const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s);
+}
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+const uni=n=>gl.getUniformLocation(program,n);
+const data=new Float32Array(Uint8Array.from(atob('__SPLATS__'),ch=>ch.charCodeAt(0)).buffer);
+const N=meta.count,stride=25,sorted=new Float32Array(data.length),order=Uint32Array.from({length:N},(_,i)=>i),depth=new Float32Array(N);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
+let offset=0;[3,3,3,3,4,3,3,3].forEach((width,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(i,1);offset+=width;});
+gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.015,.018,.021,1);
+const col=j=>meta.pose.slice(0,3).map(r=>r[j]), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const combine=(a,b,x,y)=>a.map((v,i)=>v*x+b[i]*y);
+const eye0=col(3),forward=col(2),right=col(0),down=col(1);
+const target=combine(eye0,forward,1,meta.focus);
+let yaw=0,pitch=0,distance=meta.focus,pending=false;
+function draw(){
+ pending=false;const dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.max(1,Math.round(canvas.clientWidth*dpr));canvas.height=Math.max(1,Math.round(canvas.clientHeight*dpr));
+ const h=combine(forward,right,Math.cos(yaw),Math.sin(yaw)),r=combine(right,forward,Math.cos(yaw),-Math.sin(yaw));
+ const f=combine(h,down,Math.cos(pitch),Math.sin(pitch)),d=combine(down,h,Math.cos(pitch),-Math.sin(pitch)),eye=combine(target,f,1,-distance);
+ for(let i=0;i<N;i++){const k=i*stride;depth[i]=f[0]*data[k]+f[1]*data[k+1]+f[2]*data[k+2];}
+ order.sort((i,j)=>depth[j]-depth[i]);for(let i=0;i<N;i++){let k=order[i]*stride;sorted.set(data.subarray(k,k+stride),i*stride);}
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,sorted);gl.uniformMatrix3fv(uni('view'),false,[r[0],d[0],f[0],r[1],d[1],f[1],r[2],d[2],f[2]]);gl.uniform3fv(uni('eye'),eye);
+ const w=canvas.width,H=canvas.height,z=Math.min(w/meta.size[0],H/meta.size[1]);const [fx,fy,cx,cy]=meta.k;
+ gl.uniform4f(uni('intr'),fx*z,fy*z,(w-meta.size[0]*z)/2+cx*z,(H-meta.size[1]*z)/2+cy*z);
+ gl.uniform2f(uni('size'),w,H);gl.viewport(0,0,w,H);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N);
+}
+function refresh(){if(!pending){pending=true;requestAnimationFrame(draw);}}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw-=e.movementX*.004;pitch=Math.max(-1.5,Math.min(1.5,pitch-e.movementY*.004));refresh();}};
+canvas.onwheel=e=>{e.preventDefault();distance=Math.max(.02,Math.min(meta.focus*12,distance*Math.exp(e.deltaY*.001)));refresh();};
+document.querySelector('#reset').onclick=()=>{yaw=pitch=0;distance=meta.focus;refresh();};window.onresize=refresh;
+statusLine.textContent=N.toLocaleString()+' 个高斯 · 拖动旋转，滚轮缩放';refresh();
+}catch(e){statusLine.textContent=e.message;}
+</script></html>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Livox and Gemini Pro calibrated ROS transforms
+
+[Service]
+Type=exec
+WorkingDirectory=@WORKSPACE@
+ExecStart=/bin/bash -c 'source /opt/ros/jazzy/setup.bash && exec /usr/bin/python3 @WORKSPACE@/camera/publish_livox_gemini_tf.py'
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=default.target

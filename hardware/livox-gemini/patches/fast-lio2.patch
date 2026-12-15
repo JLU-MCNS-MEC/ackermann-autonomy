@@ -1,0 +1,579 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -78,6 +78,7 @@
+ 
+ # Thirdparty libraries
+ find_package(Eigen3 REQUIRED)
++find_package(OpenCL REQUIRED)
+ find_package(PCL REQUIRED COMPONENTS common io)
+ 
+ message(Eigen: ${EIGEN3_INCLUDE_DIR})
+@@ -92,13 +93,13 @@
+ )
+ ament_export_dependencies(rosidl_default_runtime)
+ 
+-add_executable(fastlio_mapping src/laserMapping.cpp include/ikd-Tree/ikd_Tree.cpp src/preprocess.cpp)
++add_executable(fastlio_mapping src/laserMapping.cpp src/gpu_mapping.cpp include/ikd-Tree/ikd_Tree.cpp src/preprocess.cpp)
+ target_include_directories(fastlio_mapping PUBLIC
+   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+   $<INSTALL_INTERFACE:include>
+   ${PCL_INCLUDE_DIRS}
+ )
+-target_link_libraries(fastlio_mapping ${PCL_LIBRARIES} ${PYTHON_LIBRARIES} Eigen3::Eigen)
++target_link_libraries(fastlio_mapping ${PCL_LIBRARIES} ${PYTHON_LIBRARIES} Eigen3::Eigen OpenCL::OpenCL)
+ target_include_directories(fastlio_mapping PRIVATE ${PYTHON_INCLUDE_DIRS})
+ 
+ list(APPEND EOL_LIST "foxy" "galactic" "eloquent" "dashing" "crystal")
+--- a/src/laserMapping.cpp
++++ b/src/laserMapping.cpp
+@@ -45,6 +45,7 @@
+ #include <rclcpp/rclcpp.hpp>
+ #include <Eigen/Core>
+ #include "IMU_Processing.hpp"
++#include "gpu_mapping.hpp"
+ #include <nav_msgs/msg/odometry.hpp>
+ #include <nav_msgs/msg/path.hpp>
+ #include <visualization_msgs/msg/marker.hpp>
+@@ -179,15 +180,19 @@
+ }
+ 
+ 
+-void pointBodyToWorld(PointType const * const pi, PointType * const po)
+-{
+-    V3D p_body(pi->x, pi->y, pi->z);
+-    V3D p_global(state_point.rot * (state_point.offset_R_L_I*p_body + state_point.offset_T_L_I) + state_point.pos);
+-
+-    po->x = p_global(0);
+-    po->y = p_global(1);
+-    po->z = p_global(2);
+-    po->intensity = pi->intensity;
++static std::unique_ptr<GpuMapping> gpu_mapping;
++
++void pointsBodyToWorld(const PointCloudXYZI& body, PointCloudXYZI& world, state_ikfom& state)
++{
++    if (gpu_mapping)
++    {
++        const auto imu_rotation = state.rot.toRotationMatrix();
++        gpu_mapping->transform(body, world, imu_rotation * state.offset_R_L_I.toRotationMatrix(),
++                               imu_rotation * state.offset_T_L_I + state.pos);
++        return;
++    }
++    for (std::size_t i = 0; i < body.size(); ++i)
++        pointBodyToWorld_ikfom(&body[i], &world[i], state);
+ }
+ 
+ template<typename T>
+@@ -199,17 +204,6 @@
+     po[0] = p_global(0);
+     po[1] = p_global(1);
+     po[2] = p_global(2);
+-}
+-
+-void RGBpointBodyToWorld(PointType const * const pi, PointType * const po)
+-{
+-    V3D p_body(pi->x, pi->y, pi->z);
+-    V3D p_global(state_point.rot * (state_point.offset_R_L_I*p_body + state_point.offset_T_L_I) + state_point.pos);
+-
+-    po->x = p_global(0);
+-    po->y = p_global(1);
+-    po->z = p_global(2);
+-    po->intensity = pi->intensity;
+ }
+ 
+ void RGBpointBodyLidarToIMU(PointType const * const pi, PointType * const po)
+@@ -441,10 +435,9 @@
+     PointVector PointNoNeedDownsample;
+     PointToAdd.reserve(feats_down_size);
+     PointNoNeedDownsample.reserve(feats_down_size);
++    pointsBodyToWorld(*feats_down_body, *feats_down_world, state_point);
+     for (int i = 0; i < feats_down_size; i++)
+     {
+-        /* transform to world frame */
+-        pointBodyToWorld(&(feats_down_body->points[i]), &(feats_down_world->points[i]));
+         /* decide if need add to map */
+         if (!Nearest_Points[i].empty() && flg_EKF_inited)
+         {
+@@ -495,11 +488,7 @@
+         PointCloudXYZI::Ptr laserCloudWorld( \
+                         new PointCloudXYZI(size, 1));
+ 
+-        for (int i = 0; i < size; i++)
+-        {
+-            RGBpointBodyToWorld(&laserCloudFullRes->points[i], \
+-                                &laserCloudWorld->points[i]);
+-        }
++        pointsBodyToWorld(*laserCloudFullRes, *laserCloudWorld, state_point);
+ 
+         sensor_msgs::msg::PointCloud2 laserCloudmsg;
+         pcl::toROSMsg(*laserCloudWorld, laserCloudmsg);
+@@ -520,11 +509,7 @@
+         PointCloudXYZI::Ptr laserCloudWorld( \
+                         new PointCloudXYZI(size, 1));
+ 
+-        for (int i = 0; i < size; i++)
+-        {
+-            RGBpointBodyToWorld(&feats_undistort->points[i], \
+-                                &laserCloudWorld->points[i]);
+-        }
++        pointsBodyToWorld(*feats_undistort, *laserCloudWorld, state_point);
+         *pcl_wait_save += *laserCloudWorld;
+ 
+         static int scan_wait_num = 0;
+@@ -566,11 +551,7 @@
+ {
+     PointCloudXYZI::Ptr laserCloudWorld( \
+                     new PointCloudXYZI(effct_feat_num, 1));
+-    for (int i = 0; i < effct_feat_num; i++)
+-    {
+-        RGBpointBodyToWorld(&laserCloudOri->points[i], \
+-                            &laserCloudWorld->points[i]);
+-    }
++    pointsBodyToWorld(*laserCloudOri, *laserCloudWorld, state_point);
+     sensor_msgs::msg::PointCloud2 laserCloudFullRes3;
+     pcl::toROSMsg(*laserCloudWorld, laserCloudFullRes3);
+     laserCloudFullRes3.header.stamp = get_ros_time(lidar_end_time);
+@@ -585,11 +566,7 @@
+     PointCloudXYZI::Ptr laserCloudWorld( \
+                     new PointCloudXYZI(size, 1));
+ 
+-    for (int i = 0; i < size; i++)
+-    {
+-        RGBpointBodyToWorld(&laserCloudFullRes->points[i], \
+-                            &laserCloudWorld->points[i]);
+-    }
++    pointsBodyToWorld(*laserCloudFullRes, *laserCloudWorld, state_point);
+     *pcl_wait_pub += *laserCloudWorld;
+ 
+     sensor_msgs::msg::PointCloud2 laserCloudmsg;
+@@ -677,9 +654,11 @@
+ void h_share_model(state_ikfom &s, esekfom::dyn_share_datastruct<double> &ekfom_data)
+ {
+     double match_start = omp_get_wtime();
+-    laserCloudOri->clear(); 
+-    corr_normvect->clear(); 
++    laserCloudOri->resize(feats_down_size);
++    corr_normvect->resize(feats_down_size);
+     total_residual = 0.0; 
++
++    pointsBodyToWorld(*feats_down_body, *feats_down_world, s);
+ 
+     /** closest surface search and residual computation **/
+     #ifdef MP_EN
+@@ -691,14 +670,7 @@
+         PointType &point_body  = feats_down_body->points[i]; 
+         PointType &point_world = feats_down_world->points[i]; 
+ 
+-        /* transform to world frame */
+         V3D p_body(point_body.x, point_body.y, point_body.z);
+-        V3D p_global(s.rot * (s.offset_R_L_I*p_body + s.offset_T_L_I) + s.pos);
+-        point_world.x = p_global(0);
+-        point_world.y = p_global(1);
+-        point_world.z = p_global(2);
+-        point_world.intensity = point_body.intensity;
+-
+         vector<float> pointSearchSqDis(NUM_MATCH_POINTS);
+ 
+         auto &points_near = Nearest_Points[i];
+@@ -744,6 +716,9 @@
+         }
+     }
+ 
++    laserCloudOri->resize(effct_feat_num);
++    corr_normvect->resize(effct_feat_num);
++
+     if (effct_feat_num < 1)
+     {
+         ekfom_data.valid = false;
+@@ -756,7 +731,24 @@
+     match_time  += omp_get_wtime() - match_start;
+     double solve_start_  = omp_get_wtime();
+     
+-    /*** Computation of Measuremnt Jacobian matrix H and measurents vector ***/
++    /*** Compute the measurement Jacobian and point-to-plane residuals. ***/
++    if (gpu_mapping)
++    {
++        static bool reported = false;
++        const double elapsed_ms = gpu_mapping->measurement(
++            *laserCloudOri, *corr_normvect, s.rot.toRotationMatrix(),
++            s.offset_R_L_I.toRotationMatrix(), s.offset_T_L_I, extrinsic_est_en,
++            ekfom_data.h_x, ekfom_data.h, !reported);
++        if (!reported)
++        {
++            RCLCPP_INFO(rclcpp::get_logger("laser_mapping"),
++                        "GPU measurement completed: %d LiDAR features, %.3f ms kernel",
++                        effct_feat_num, elapsed_ms);
++            reported = true;
++        }
++        solve_time += omp_get_wtime() - solve_start_;
++        return;
++    }
+     ekfom_data.h_x = MatrixXd::Zero(effct_feat_num, 12); //23
+     ekfom_data.h.resize(effct_feat_num);
+ 
+@@ -829,6 +821,11 @@
+         this->declare_parameter<bool>("feature_extract_enable", false);
+         this->declare_parameter<bool>("runtime_pos_log_enable", false);
+         this->declare_parameter<bool>("mapping.extrinsic_est_en", true);
++        if (this->declare_parameter<bool>("mapping.gpu_en", false))
++        {
++            gpu_mapping = std::make_unique<GpuMapping>();
++            RCLCPP_INFO(this->get_logger(), "FAST-LIO2 OpenCL GPU: %s", gpu_mapping->device_name().c_str());
++        }
+         this->declare_parameter<bool>("pcd_save.pcd_save_en", false);
+         this->declare_parameter<int>("pcd_save.interval", -1);
+         this->declare_parameter<vector<double>>("mapping.extrinsic_T", vector<double>());
+@@ -894,6 +891,7 @@
+ 
+         Lidar_T_wrt_IMU<<VEC_FROM_ARRAY(extrinT);
+         Lidar_R_wrt_IMU<<MAT_FROM_ARRAY(extrinR);
++        p_imu->align_gravity = this->declare_parameter<bool>("mapping.align_gravity", false);
+         p_imu->set_extrinsic(Lidar_T_wrt_IMU, Lidar_R_wrt_IMU);
+         p_imu->set_gyr_cov(V3D(gyr_cov, gyr_cov, gyr_cov));
+         p_imu->set_acc_cov(V3D(acc_cov, acc_cov, acc_cov));
+@@ -1004,10 +1002,7 @@
+                 {
+                     ikdtree.set_downsample_param(filter_size_map_min);
+                     feats_down_world->resize(feats_down_size);
+-                    for(int i = 0; i < feats_down_size; i++)
+-                    {
+-                        pointBodyToWorld(&(feats_down_body->points[i]), &(feats_down_world->points[i]));
+-                    }
++                    pointsBodyToWorld(*feats_down_body, *feats_down_world, state_point);
+                     ikdtree.Build(feats_down_world->points);
+                 }
+                 return;
+--- a/src/IMU_Processing.hpp
++++ b/src/IMU_Processing.hpp
+@@ -57,6 +57,7 @@
+   V3D cov_bias_gyr;
+   V3D cov_bias_acc;
+   double first_lidar_time;
++  bool align_gravity = false;
+ 
+  private:
+   void IMU_init(const MeasureGroup &meas, esekfom::esekf<state_ikfom, 12, input_ikfom> &kf_state, int &N);
+@@ -189,10 +190,24 @@
+ 
+     N ++;
+   }
++  if (!mean_acc.allFinite() || mean_acc.norm() < 1e-6 || !mean_gyr.allFinite())
++  {
++    b_first_frame_ = true;
++    N = 1;
++    return;
++  }
+   state_ikfom init_state = kf_state.get_x();
+-  init_state.grav = S2(- mean_acc / mean_acc.norm() * G_m_s2);
+-  
+-  //state_inout.rot = Eye3d; // Exp(mean_acc.cross(V3D(0, 0, -1 / scale_gravity)));
++  if (align_gravity)
++  {
++    // A stationary accelerometer measures up in the IMU frame. Rotate that
++    // direction into map +Z once, before any world points enter the map.
++    init_state.rot = SO3(Eigen::Quaterniond::FromTwoVectors(mean_acc, V3D::UnitZ()));
++    init_state.grav = S2(0.0, 0.0, -G_m_s2);
++  }
++  else
++  {
++    init_state.grav = S2(-mean_acc.normalized() * G_m_s2);
++  }
+   init_state.bg  = mean_gyr;
+   init_state.offset_T_L_I = Lidar_T_wrt_IMU;
+   init_state.offset_R_L_I = Lidar_R_wrt_IMU;
+@@ -354,13 +369,22 @@
+     last_imu_   = meas.imu.back();
+ 
+     state_ikfom imu_state = kf_state.get_x();
+-    if (init_iter_num > MAX_INI_COUNT)
++    // Average roughly one second of MID-360S samples for the initial level.
++    const int required_samples = align_gravity ? 200 : MAX_INI_COUNT;
++    if (init_iter_num > required_samples)
+     {
+       cov_acc *= pow(G_m_s2 / mean_acc.norm(), 2);
++      last_lidar_end_time_ = meas.lidar_end_time;
++      acc_s_last.setZero();
+       imu_need_init_ = false;
+ 
+       cov_acc = cov_acc_scale;
+       cov_gyr = cov_gyr_scale;
++      if (align_gravity)
++      {
++        const double tilt = std::atan2(mean_acc.head<2>().norm(), mean_acc.z());
++        std::cout << "Gravity aligned to map -Z, initial tilt (deg): " << tilt * 180.0 / M_PI << std::endl;
++      }
+       std::cout << "IMU Initial Done" << std::endl;
+       // ROS_INFO("IMU Initial Done: Gravity: %.4f %.4f %.4f %.4f; state.bias_g: %.4f %.4f %.4f; acc covarience: %.8f %.8f %.8f; gry covarience: %.8f %.8f %.8f",\
+       //          imu_state.grav[0], imu_state.grav[1], imu_state.grav[2], mean_acc.norm(), cov_bias_gyr[0], cov_bias_gyr[1], cov_bias_gyr[2], cov_acc[0], cov_acc[1], cov_acc[2], cov_gyr[0], cov_gyr[1], cov_gyr[2]);
+--- /dev/null
++++ b/src/gpu_mapping.cpp
+@@ -0,0 +1,237 @@
++#include "gpu_mapping.hpp"
++
++#define CL_HPP_TARGET_OPENCL_VERSION 120
++#define CL_HPP_MINIMUM_OPENCL_VERSION 120
++#define CL_HPP_ENABLE_EXCEPTIONS
++#include <CL/opencl.hpp>
++
++#include <algorithm>
++#include <array>
++#include <stdexcept>
++#include <vector>
++
++namespace
++{
++constexpr char kernels[] = R"OPENCL(
++#pragma OPENCL EXTENSION cl_khr_fp64 : enable
++
++double3 apply_rotation(__constant double *r, double3 p)
++{
++    return (double3)(dot(vload3(0, r), p), dot(vload3(1, r), p), dot(vload3(2, r), p));
++}
++
++double3 inverse_rotation(__constant double *r, double3 p)
++{
++    return vload3(0, r) * p.x + vload3(1, r) * p.y + vload3(2, r) * p.z;
++}
++
++__kernel void transform_points(__global const float4 *body, __global float4 *world,
++                               __constant double *pose)
++{
++    const size_t i = get_global_id(0);
++    const float4 input = body[i];
++    const double3 point = apply_rotation(pose, convert_double3(input.xyz)) + vload3(3, pose);
++    world[i] = (float4)(convert_float3(point), input.w);
++}
++
++__kernel void build_measurement(__global const float4 *points, __global const float4 *normals,
++                                __constant double *pose, int estimate_extrinsic,
++                                __global double *rows)
++{
++    const size_t i = get_global_id(0);
++    const double3 point = convert_double3(points[i].xyz);
++    const float4 input_normal = normals[i];
++    const double3 normal = convert_double3(input_normal.xyz);
++    const double3 normal_imu = inverse_rotation(pose, normal);
++    const double3 point_imu = apply_rotation(pose + 9, point) + vload3(6, pose);
++    const double3 a = cross(point_imu, normal_imu);
++    const double3 b = estimate_extrinsic
++        ? cross(point, inverse_rotation(pose + 9, normal_imu)) : (double3)(0.0);
++    const double3 c = estimate_extrinsic ? normal_imu : (double3)(0.0);
++    __global double *row = rows + 13 * i;
++    vstore3(normal, 0, row);
++    vstore3(a, 1, row);
++    vstore3(b, 2, row);
++    vstore3(c, 3, row);
++    row[12] = -input_normal.w;
++}
++)OPENCL";
++
++using Sample = std::array<float, 4>;
++constexpr std::size_t measurement_width = 13;
++
++cl::Device nvidia_gpu()
++{
++    std::vector<cl::Platform> platforms;
++    cl::Platform::get(&platforms);
++    for (const auto& platform : platforms)
++    {
++        if (platform.getInfo<CL_PLATFORM_VENDOR>().find("NVIDIA") == std::string::npos)
++            continue;
++        std::vector<cl::Device> devices;
++        platform.getDevices(CL_DEVICE_TYPE_GPU, &devices);
++        for (const auto& device : devices)
++        {
++            if (device.getInfo<CL_DEVICE_DOUBLE_FP_CONFIG>())
++                return device;
++        }
++    }
++    throw std::runtime_error("No NVIDIA OpenCL GPU with double precision is available");
++}
++
++void pack_points(const GpuMapping::Cloud& cloud, std::vector<Sample>& samples)
++{
++    samples.resize(cloud.size());
++    for (std::size_t i = 0; i < cloud.size(); ++i)
++    {
++        const auto& point = cloud[i];
++        samples[i] = {point.x, point.y, point.z, point.intensity};
++    }
++}
++
++void pack_rotation(const Eigen::Matrix3d& rotation, double* values)
++{
++    Eigen::Map<Eigen::Matrix<double, 3, 3, Eigen::RowMajor>> mapped(values);
++    mapped = rotation;
++}
++
++void pack_translation(const Eigen::Vector3d& translation, double* values)
++{
++    Eigen::Map<Eigen::Vector3d> mapped(values);
++    mapped = translation;
++}
++}
++
++struct GpuMapping::Backend
++{
++    cl::Device device = nvidia_gpu();
++    std::string name = device.getInfo<CL_DEVICE_NAME>();
++    cl::Context context{device};
++    cl::CommandQueue queue{context, device, CL_QUEUE_PROFILING_ENABLE};
++    cl::Program program{context, kernels};
++    cl::Kernel transform;
++    cl::Kernel measurement;
++    cl::Buffer pose{context, CL_MEM_READ_ONLY, 21 * sizeof(double)};
++    cl::Buffer body, world, normals, rows;
++    std::size_t transform_capacity = 0;
++    std::size_t measurement_capacity = 0;
++    std::vector<Sample> host_body, host_world, host_normals;
++    std::vector<double> host_rows;
++
++    Backend()
++    {
++        try
++        {
++            program.build({device}, "-cl-std=CL1.2");
++        }
++        catch (const cl::BuildError&)
++        {
++            throw std::runtime_error("FAST-LIO2 OpenCL build failed:\n" +
++                                     program.getBuildInfo<CL_PROGRAM_BUILD_LOG>(device));
++        }
++        transform = cl::Kernel(program, "transform_points");
++        measurement = cl::Kernel(program, "build_measurement");
++    }
++
++    void reserve_transform(std::size_t count)
++    {
++        if (count <= transform_capacity)
++            return;
++        const auto capacity = std::max(count, std::max(std::size_t{1024}, transform_capacity * 2));
++        body = cl::Buffer(context, CL_MEM_READ_ONLY, capacity * sizeof(Sample));
++        world = cl::Buffer(context, CL_MEM_WRITE_ONLY, capacity * sizeof(Sample));
++        transform_capacity = capacity;
++    }
++
++    void reserve_measurement(std::size_t count)
++    {
++        if (count <= measurement_capacity)
++            return;
++        const auto capacity = std::max(count, std::max(std::size_t{1024}, measurement_capacity * 2));
++        normals = cl::Buffer(context, CL_MEM_READ_ONLY, capacity * sizeof(Sample));
++        rows = cl::Buffer(context, CL_MEM_WRITE_ONLY, capacity * measurement_width * sizeof(double));
++        measurement_capacity = capacity;
++    }
++};
++
++GpuMapping::GpuMapping() : backend_(std::make_unique<Backend>()) {}
++GpuMapping::~GpuMapping() = default;
++
++const std::string& GpuMapping::device_name() const
++{
++    return backend_->name;
++}
++
++void GpuMapping::transform(const Cloud& body, Cloud& world, const Eigen::Matrix3d& rotation,
++                           const Eigen::Vector3d& translation)
++{
++    const auto count = body.size();
++    if (count == 0)
++        return;
++    auto& gpu = *backend_;
++    gpu.reserve_transform(count);
++    pack_points(body, gpu.host_body);
++    gpu.host_world.resize(count);
++    std::array<double, 12> pose;
++    pack_rotation(rotation, pose.data());
++    pack_translation(translation, pose.data() + 9);
++
++    gpu.queue.enqueueWriteBuffer(gpu.body, CL_FALSE, 0, count * sizeof(Sample), gpu.host_body.data());
++    gpu.queue.enqueueWriteBuffer(gpu.pose, CL_FALSE, 0, sizeof(pose), pose.data());
++    gpu.transform.setArg(0, gpu.body);
++    gpu.transform.setArg(1, gpu.world);
++    gpu.transform.setArg(2, gpu.pose);
++    gpu.queue.enqueueNDRangeKernel(gpu.transform, cl::NullRange, cl::NDRange(count));
++    gpu.queue.enqueueReadBuffer(gpu.world, CL_TRUE, 0, count * sizeof(Sample), gpu.host_world.data());
++
++    for (std::size_t i = 0; i < count; ++i)
++    {
++        auto& point = world[i];
++        const auto& sample = gpu.host_world[i];
++        point.x = sample[0];
++        point.y = sample[1];
++        point.z = sample[2];
++        point.intensity = sample[3];
++    }
++}
++
++double GpuMapping::measurement(const Cloud& points, const Cloud& normals,
++                               const Eigen::Matrix3d& imu_rotation,
++                               const Eigen::Matrix3d& lidar_rotation,
++                               const Eigen::Vector3d& lidar_translation, bool estimate_extrinsic,
++                               Eigen::MatrixXd& jacobian, Eigen::VectorXd& residual, bool profile)
++{
++    const auto count = points.size();
++    auto& gpu = *backend_;
++    gpu.reserve_transform(count);
++    gpu.reserve_measurement(count);
++    pack_points(points, gpu.host_body);
++    pack_points(normals, gpu.host_normals);
++    gpu.host_rows.resize(count * measurement_width);
++    std::array<double, 21> pose;
++    pack_rotation(imu_rotation, pose.data());
++    pack_rotation(lidar_rotation, pose.data() + 9);
++    pack_translation(lidar_translation, pose.data() + 18);
++
++    const std::size_t bytes = count * sizeof(Sample);
++    gpu.queue.enqueueWriteBuffer(gpu.body, CL_FALSE, 0, bytes, gpu.host_body.data());
++    gpu.queue.enqueueWriteBuffer(gpu.normals, CL_FALSE, 0, bytes, gpu.host_normals.data());
++    gpu.queue.enqueueWriteBuffer(gpu.pose, CL_FALSE, 0, sizeof(pose), pose.data());
++    gpu.measurement.setArg(0, gpu.body);
++    gpu.measurement.setArg(1, gpu.normals);
++    gpu.measurement.setArg(2, gpu.pose);
++    gpu.measurement.setArg(3, static_cast<cl_int>(estimate_extrinsic));
++    gpu.measurement.setArg(4, gpu.rows);
++    cl::Event event;
++    gpu.queue.enqueueNDRangeKernel(gpu.measurement, cl::NullRange, cl::NDRange(count),
++                                   cl::NullRange, nullptr, profile ? &event : nullptr);
++    gpu.queue.enqueueReadBuffer(gpu.rows, CL_TRUE, 0, gpu.host_rows.size() * sizeof(double),
++                                gpu.host_rows.data());
++
++    using RowMatrix = Eigen::Matrix<double, Eigen::Dynamic, measurement_width, Eigen::RowMajor>;
++    const Eigen::Map<const RowMatrix> rows(gpu.host_rows.data(), count, measurement_width);
++    jacobian = rows.leftCols(12);
++    residual = rows.col(12);
++    return profile ? (event.getProfilingInfo<CL_PROFILING_COMMAND_END>() -
++                      event.getProfilingInfo<CL_PROFILING_COMMAND_START>()) / 1e6 : 0.0;
++}
+--- /dev/null
++++ b/src/gpu_mapping.hpp
+@@ -0,0 +1,30 @@
++#pragma once
++
++#include <Eigen/Core>
++#include <pcl/point_cloud.h>
++#include <pcl/point_types.h>
++#include <memory>
++#include <string>
++
++class GpuMapping
++{
++public:
++    using Cloud = pcl::PointCloud<pcl::PointXYZINormal>;
++
++    GpuMapping();
++    ~GpuMapping();
++    const std::string& device_name() const;
++
++    void transform(const Cloud& body, Cloud& world, const Eigen::Matrix3d& rotation,
++                   const Eigen::Vector3d& translation);
++    double measurement(const Cloud& points, const Cloud& normals,
++                       const Eigen::Matrix3d& imu_rotation,
++                       const Eigen::Matrix3d& lidar_rotation,
++                       const Eigen::Vector3d& lidar_translation, bool estimate_extrinsic,
++                       Eigen::MatrixXd& jacobian, Eigen::VectorXd& residual,
++                       bool profile = false);
++
++private:
++    struct Backend;
++    std::unique_ptr<Backend> backend_;
++};

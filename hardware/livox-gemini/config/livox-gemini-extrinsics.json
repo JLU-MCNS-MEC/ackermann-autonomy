@@ -1,0 +1,205 @@
+{
+  "transform_convention": "p_rgb_m = R_rgb_from_livox @ p_livox_m + t_rgb_from_livox_m",
+  "T_rgb_from_livox": [
+    [
+      -3.503769544921376e-05,
+      -0.9999965464548201,
+      -0.0026278985507995345,
+      0.02168899723780581
+    ],
+    [
+      0.3677936174550055,
+      0.0024308158302439598,
+      -0.9299042671661213,
+      -0.05013196891724963
+    ],
+    [
+      0.9299074436371189,
+      -0.0009991060168131893,
+      0.3677922620929459,
+      -0.01859713751947941
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "square_mm": [
+    29.75,
+    29.75
+  ],
+  "lidar_window_half_s_from_paired_rgb": 0.45,
+  "state": "validation_passed",
+  "fitting": [
+    {
+      "name": "pose-01",
+      "board_points": 305,
+      "image_reprojection_rms_px": 0.478,
+      "plane_median_mm": 5.49,
+      "plane_p90_mm": 11.02,
+      "plane_normal_error_deg": 0.932,
+      "edge_midpoint_before_mm": [
+        -10.04,
+        0.893
+      ],
+      "edge_midpoint_after_mm": [
+        -0.235,
+        -0.526
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          0.642,
+          -0.784
+        ],
+        [
+          -1.469,
+          -0.278
+        ]
+      ]
+    },
+    {
+      "name": "pose-02",
+      "board_points": 239,
+      "image_reprojection_rms_px": 0.731,
+      "plane_median_mm": 7.54,
+      "plane_p90_mm": 15.24,
+      "plane_normal_error_deg": 0.588,
+      "edge_midpoint_before_mm": [
+        -10.535,
+        -3.485
+      ],
+      "edge_midpoint_after_mm": [
+        -3.172,
+        -2.702
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          -2.26,
+          -2.288
+        ],
+        [
+          -5.418,
+          -2.937
+        ]
+      ]
+    },
+    {
+      "name": "pose-03",
+      "board_points": 203,
+      "image_reprojection_rms_px": 0.852,
+      "plane_median_mm": 4.49,
+      "plane_p90_mm": 9.47,
+      "plane_normal_error_deg": 0.075,
+      "edge_midpoint_before_mm": [
+        -11.408,
+        -5.294
+      ],
+      "edge_midpoint_after_mm": [
+        -1.108,
+        -0.526
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          3.645,
+          -1.648
+        ],
+        [
+          -5.318,
+          -0.378
+        ]
+      ]
+    },
+    {
+      "name": "pose-04",
+      "board_points": 255,
+      "image_reprojection_rms_px": 0.649,
+      "plane_median_mm": 5.14,
+      "plane_p90_mm": 10.62,
+      "plane_normal_error_deg": 0.521,
+      "edge_midpoint_before_mm": [
+        -10.404,
+        -0.219
+      ],
+      "edge_midpoint_after_mm": [
+        -1.191,
+        2.67
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          -1.803,
+          3.47
+        ],
+        [
+          -0.706,
+          2.26
+        ]
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "name": "pose-05",
+      "board_points": 244,
+      "image_reprojection_rms_px": 0.401,
+      "plane_median_mm": 5.91,
+      "plane_p90_mm": 13.85,
+      "plane_normal_error_deg": 2.859,
+      "edge_midpoint_before_mm": [
+        -9.039,
+        -10.043
+      ],
+      "edge_midpoint_after_mm": [
+        -0.448,
+        -7.376
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          -0.993,
+          -7.001
+        ],
+        [
+          -0.118,
+          -7.737
+        ]
+      ]
+    },
+    {
+      "name": "pose-06",
+      "board_points": 253,
+      "image_reprojection_rms_px": 0.76,
+      "plane_median_mm": 6.83,
+      "plane_p90_mm": 14.14,
+      "plane_normal_error_deg": 1.366,
+      "edge_midpoint_before_mm": [
+        -13.212,
+        -4.228
+      ],
+      "edge_midpoint_after_mm": [
+        -1.679,
+        -1.236
+      ],
+      "edge_midpoint_halves_mm": [
+        [
+          -3.802,
+          -1.014
+        ],
+        [
+          0.959,
+          -1.744
+        ]
+      ]
+    }
+  ],
+  "calibration_session": "camera/captures/a4-20261213-1943.ZB2haW",
+  "rgb_profile": "gemini-rgb-1440p.json",
+  "mount": "shared fixed bracket",
+  "initial_solution": "camera/captures/a4-20261213-1943.ZB2haW/result-d0eri7oj/lidar-to-rgb.json",
+  "translation_correction_m": [
+    0.009787952305990803,
+    0.0039422101072083635,
+    0.001027419301509325
+  ],
+  "refinement": "Rotation fixed at four-pose plane fit. Translation least squares on poses 01-04 only using full static scans, equal per-pose weighting of central plane RMS and two robust board edge midpoints. Board frame from 9x6 RGB corners, X toward image right, Y down. Edge estimates assume symmetric board around checkerboard. Poses 05-06 excluded from fit, used for comparison. Plane scores use the original 0.45 s half-window."
+}

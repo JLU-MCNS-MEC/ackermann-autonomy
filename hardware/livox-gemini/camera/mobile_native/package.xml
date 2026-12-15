@@ -1,0 +1,18 @@
+<package format="3">
+  <name>mobile_native</name>
+  <version>0.1.0</version>
+  <description>Dense mobile map storage and RViz point rendering</description>
+  <maintainer email="mcns@localhost.localdomain">mcns</maintainer>
+  <license>Proprietary</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rviz_common</depend>
+  <depend>rviz_ogre_vendor</depend>
+  <depend>visualization_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>livox_ros_driver2</depend>
+  <depend>rclcpp</depend>
+  <depend>pluginlib</depend>
+  <build_depend>qtbase5-dev</build_depend>
+  <build_depend>pybind11-dev</build_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

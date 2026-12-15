@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FAST-LIO2 点云开关
+Comment=启动或停止雷达驱动、FAST-LIO2 建图和 RViz2
+Exec=@WORKSPACE@/toggle-pointcloud.sh
+Icon=media-playback-start
+Terminal=false
+StartupNotify=false

@@ -1,0 +1,87 @@
+{
+  "transform_convention": "p_rgb_m = R_rgb_from_livox @ p_livox_m + t_rgb_from_livox_m",
+  "T_rgb_from_livox": [
+    [
+      0.9983840666823082,
+      -0.05554187785068131,
+      -0.012014790872780668,
+      0.006896161465886218
+    ],
+    [
+      0.012737603916151575,
+      0.012678187979665134,
+      0.999838495456155,
+      0.060425826998214534
+    ],
+    [
+      -0.05538058180781326,
+      -0.9983758627663093,
+      0.01336517131412207,
+      -0.05542681542697974
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "square_mm": [
+    29.75,
+    29.75
+  ],
+  "lidar_window_half_s_from_paired_rgb": 0.45,
+  "state": "validation_passed",
+  "fitting": [
+    {
+      "name": "pose-01",
+      "board_points": 358,
+      "image_reprojection_rms_px": 0.173,
+      "plane_median_mm": 5.04,
+      "plane_p90_mm": 11.5,
+      "plane_normal_error_deg": 2.103
+    },
+    {
+      "name": "pose-02",
+      "board_points": 289,
+      "image_reprojection_rms_px": 0.228,
+      "plane_median_mm": 3.61,
+      "plane_p90_mm": 7.91,
+      "plane_normal_error_deg": 0.548
+    },
+    {
+      "name": "pose-03",
+      "board_points": 324,
+      "image_reprojection_rms_px": 0.18,
+      "plane_median_mm": 4.12,
+      "plane_p90_mm": 9.51,
+      "plane_normal_error_deg": 1.688
+    },
+    {
+      "name": "pose-04",
+      "board_points": 265,
+      "image_reprojection_rms_px": 0.19,
+      "plane_median_mm": 3.7,
+      "plane_p90_mm": 9.34,
+      "plane_normal_error_deg": 0.46
+    }
+  ],
+  "validation": [
+    {
+      "name": "pose-05",
+      "board_points": 340,
+      "image_reprojection_rms_px": 0.131,
+      "plane_median_mm": 4.29,
+      "plane_p90_mm": 14.05,
+      "plane_normal_error_deg": 2.804
+    },
+    {
+      "name": "pose-06",
+      "board_points": 304,
+      "image_reprojection_rms_px": 0.15,
+      "plane_median_mm": 6.0,
+      "plane_p90_mm": 16.87,
+      "plane_normal_error_deg": 2.298
+    }
+  ]
+}

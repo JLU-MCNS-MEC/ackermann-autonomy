@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=保存当前三维场景
+Comment=保存当前同步的 Gemini 与 Livox 场景并打开离线查看器
+Exec=@WORKSPACE@/camera/save-current-scene.sh --open
+Icon=document-save
+Terminal=false
+StartupNotify=false

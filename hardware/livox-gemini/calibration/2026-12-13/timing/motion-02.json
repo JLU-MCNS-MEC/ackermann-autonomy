@@ -1,0 +1,9 @@
+{
+  "state": "repeatable",
+  "convention": "match an event at t_livox against t_rgb = t_livox + lag",
+  "rgb_minus_livox_event_time_ms": 28.0,
+  "first_half_lag_ms": 26.0,
+  "second_half_lag_ms": 28.0,
+  "depth_residual_rms_mm": 3.4,
+  "matched_motion_samples": 180
+}

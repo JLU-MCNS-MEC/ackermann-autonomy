@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=移动三维建图（启动／结束）
+Comment=随小车移动累积并自动保存三维场景
+Exec=@WORKSPACE@/camera/toggle-mobile-scene.sh
+Icon=applications-graphics
+Terminal=false
+StartupNotify=false
