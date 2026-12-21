@@ -45,14 +45,34 @@ parser.add_argument(
     action="store_true",
     help="Add physical steering constraints to the navigation instruction",
 )
+parser.add_argument(
+    "--horizon", action="store_true", help="Fit the remaining timed trajectory to an Ackermann arc"
+)
+parser.add_argument(
+    "--scan-map", type=Path, help="Localize using encoder deltas and XYZ map matching"
+)
+parser.add_argument("--route", type=Path, help="Alternate preplanned route from the same start")
+parser.add_argument(
+    "--stress-seed",
+    type=int,
+    help="Inject scan noise, dropout, encoder scale bias and 60 ms actuation delay",
+)
 args = parser.parse_args()
+if (args.route or args.horizon or args.scan_map) and not args.realtime:
+    parser.error("Route, horizon and map options require --realtime")
+if args.scan_map and not args.lidar_guard:
+    parser.error("--scan-map requires --lidar-guard")
+if args.stress_seed is not None and (args.stress_seed < 0 or not args.scan_map):
+    parser.error("Use a nonnegative seed and --scan-map")
+if args.route and not args.headless:
+    parser.error("Alternate routes require --headless because the dashboard has a fixed map")
 if (args.lidar_guard or args.vehicle_hint) and not args.realtime:
     parser.error("Lidar guard and vehicle hints require --realtime")
 if not args.realtime and args.request_interval_ms != 600:
     parser.error("--request-interval-ms requires --realtime")
 out = args.output
 ipc = out / "ipc"
-reference = json.loads((base / "reference_route.json").read_text())
+reference = json.loads((args.route or base / "reference_route.json").read_text())
 route = np.asarray(reference["waypoints_xy"])
 model = mj.MjModel.from_xml_path(str(base / "apartment_rover.xml"))
 model.geom("mid360_fov_plane").rgba[3] = 0

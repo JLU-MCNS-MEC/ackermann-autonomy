@@ -11,6 +11,7 @@ out=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('lightnav_source',type=Path)
 parser.add_argument('--scene-only',action='store_true',help='Use the saved reference route')
+parser.add_argument('--alternate', type=Path, help='Save a second long route and leave the default scene and route intact')
 args=parser.parse_args()
 demo=args.lightnav_source.resolve()/'mujoco_demo'
 sys.path.insert(0,str(demo))
@@ -30,7 +31,7 @@ root.find('worldbody').append(body)
 root.append(rover.find('actuator'))
 root.find('option').set('timestep','.002')
 path=out/'apartment_rover.xml'
-ET.ElementTree(root).write(path)
+if not args.alternate:ET.ElementTree(root).write(path)
 if args.scene_only:
     sys.exit(0)
 # A vertically extruded probe queries the compiled collision meshes at chassis height.
@@ -102,6 +103,10 @@ while q:
         if new<dist.get(b,1e9):
             dist[b]=new;parent[b]=(a,k);poses[b]=traj[-1];heapq.heappush(q,(new,b))
 end=max(dist,key=lambda a: math.dist(starts[:2],poses[a][:2]))
+if args.alternate:
+    # Find a long approach to a different goal with room to brake.
+    end=max((a for a in dist if 21 < dist[a] < 28 and clear[a[:2]] >= .72),
+            key=lambda a:(math.dist(poses[a][:2], poses[end][:2]), a))
 print('reachable oriented states',len(dist),'distance',dist[end],flush=True)
 route=[]
 while end!=st:
@@ -117,8 +122,9 @@ for x,y in xy:
             if not names or names[-1]!=label:names.append(label)
             break
 result=dict(source='Ai2 MolmoSpaces ProcTHOR val_2, CC BY 4.0; LightNav-0.5 demo',route_type='forward Ackermann reference, swept rectangle, 0.08 m grid, 48 headings',room_sequence=names,start=xy[0].tolist(),goal=xy[-1].tolist(),length_m=np.linalg.norm(np.diff(xy,axis=0),axis=1).sum(),waypoints_xy=xy.tolist(),yaw_rad=[p[2] for p in trace])
-(out/'reference_route.json').write_text(json.dumps(result,indent=2))
+(args.alternate or out/'reference_route.json').write_text(json.dumps(result,indent=2))
 print({k:v for k,v in result.items() if k not in ('waypoints_xy','yaw_rad')})
+if args.alternate:sys.exit(0)
 im=Image.fromarray(np.where(~np.array(inside),35,np.where(mask,70,np.where(clear<.43,145,232))).astype('uint8')).convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM).resize((760,844),Image.Resampling.NEAREST)
 d=ImageDraw.Draw(im);pts=[(x/res*4,(210-y/res)*4) for x,y in xy];d.line(pts,fill='#1464ca',width=5)
 for pt,color in [(pts[0],'green'),(pts[-1],'red')]:

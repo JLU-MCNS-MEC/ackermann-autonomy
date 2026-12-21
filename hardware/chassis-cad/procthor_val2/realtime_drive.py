@@ -3,12 +3,16 @@
 import csv
 import json
 import time
+from collections import deque
 
 import numpy as np
 
 import drive_dashboard as dashboard
+from horizon import fit_arc
 from lidar_guard import LidarGuard
 from realtime_views import Views, latest, offer
+from scan_localization import Localizer
+from scan_localization import axes as pose_axes
 from tracking import Tracker, choose_prediction, ramp
 
 MAX_AGE = 1.6
@@ -82,6 +86,31 @@ def run(
     stop = False
     guard = LidarGuard(length) if args.lidar_guard else None
     halted = None
+    loc = None
+    estimates = []
+    stress = args.stress_seed is not None
+    rng = np.random.default_rng(args.stress_seed)
+    delay = deque([(0.0, 0.0)] * 30) if stress else deque()
+    if args.scan_map:
+        from mujoco_lightnav import R, W
+
+        def encoders():
+            return (
+                -R
+                * np.array([data.joint("j_wheel_r" + side).qpos[0] for side in "lr"])
+                * (1.02 if stress else 1.0)
+            )
+
+        loc = Localizer(
+            np.load(args.scan_map),
+            route[0] + ([0.025, -0.02] if stress else [0, 0]),
+            reference["yaw_rad"][0] + (0.015 if stress else 0.0),
+            encoders(),
+            length,
+            W,
+        )
+    fit = None
+
     with (
         Views(model, out, args.headless, args.lidar_guard) as views,
         (out / "guard.csv").open("w", buffering=1) as audit,
@@ -129,8 +158,25 @@ def run(
                 if any(not job.is_alive() for job in views.jobs):
                     state = "worker failure"
                     break
-                xy = data.qpos[:2].copy()
-                frame = basis(data)
+                sample = latest(views.returns, None) if guard and epoch is not None else None
+                if loc:
+                    loc.predict(now, encoders())
+                    if sample is not None:
+                        stamp, _, _, cloud = sample
+                        if stress:
+                            cloud = cloud[rng.random(len(cloud)) > 0.2]
+                            cloud = cloud + rng.normal(0, 0.005, cloud.shape)
+                        fix = loc.correct(stamp, cloud) if np.isfinite(cloud).all() else None
+                        if fix is not None:
+                            guard.ingest(stamp, *fix, cloud)
+                        elif not len(cloud) or not np.isfinite(cloud).all():
+                            guard.reason = "invalid scan"
+                    xy, frame = loc.xy, pose_axes(loc.yaw)
+                else:
+                    xy = data.qpos[:2].copy()
+                    frame = basis(data)
+                    if sample is not None:
+                        guard.ingest(*sample)
                 desired, target = tracker.aim(xy, frame, now)
                 if pending is not None and reply.exists():
                     record = json.loads(reply.read_text())
@@ -157,6 +203,11 @@ def run(
                         limit,
                         length,
                     )
+                    if args.horizon:
+                        fit = (np.asarray(record["waypoints"]), origin, axes)
+                        index, model_k, record["fit_error_m"] = fit_arc(
+                            *fit, xy, frame, age, desired, limit, length
+                        )
                     prediction_time = sent
                     if age <= MAX_AGE:
                         last_valid = now
@@ -218,6 +269,12 @@ def run(
                     time.sleep(0.01)
                     continue
                 # Expire predictions measured from capture, not from receipt.
+                if args.horizon and index is not None:
+                    index, model_k, _ = fit_arc(
+                        *fit, xy, frame, now - prediction_time, desired, limit, length
+                    )
+                    if index is None:
+                        source = "route recovery"
                 if index is not None and (
                     now - prediction_time > MAX_AGE
                     or tracker.stop_time is not None
@@ -238,9 +295,28 @@ def run(
                     if (not args.headless or guard) and (step or not guard):
                         offer(views.rays, (now, data.qpos.copy()))
                 if guard:
-                    sample = latest(views.returns, None)
-                    if sample is not None:
-                        guard.ingest(*sample)
+                    if loc:
+                        if not step:
+                            sample = latest(views.returns, None)
+                            if sample is not None:
+                                stamp, _, _, cloud = sample
+                                fix = loc.correct(stamp, cloud)
+                                if fix is not None:
+                                    guard.ingest(stamp, *fix, cloud)
+                        estimates.append(
+                            [
+                                now,
+                                *xy,
+                                loc.yaw,
+                                loc.ratio,
+                                np.linalg.norm(xy - data.qpos[:2]),
+                                float(index is not None),
+                            ]
+                        )
+                    elif not step:
+                        sample = latest(views.returns, None)
+                        if sample is not None:
+                            guard.ingest(*sample)
                     guard.update(now, xy, frame, tracker.k, desired)
                     if guard.reason and halted is None:
                         halted = now
@@ -285,10 +361,12 @@ def run(
                     speed *= 1 - ramp((step * dt - braking) / 0.6)
                 if guard:
                     speed = guard.apply(speed, dt)
-                drive(data, k, speed)
+                delay.append((k, speed))
+                applied_k, applied_v = delay.popleft()
+                drive(data, applied_k, applied_v)
                 mj.mj_step(model, data)
                 step += 1
-                physics.append((data.time - start, speed, k, *data.qvel[:2]))
+                physics.append((data.time - start, applied_v, applied_k, *data.qvel[:2]))
                 if contact(data):
                     state = "obstacle contact"
                     for c in data.contact:
@@ -315,7 +393,19 @@ def run(
             )
             writer.writerow(row)
         drive(data, tracker.k, 0.0)
+        if loc:
+            np.savetxt(
+                out / "localization.csv",
+                estimates,
+                delimiter=",",
+                header="t,x,y,yaw,inlier_ratio,error_m,model_active",
+                comments="",
+            )
         summary = {
+            "horizon": args.horizon,
+            "localization": "icp" if loc else "truth",
+            "stress_seed": args.stress_seed,
+            "route": args.route.name if args.route else "reference_route.json",
             "state": state,
             "route_supervised": args.route_supervised,
             "vehicle_hint": args.vehicle_hint,
