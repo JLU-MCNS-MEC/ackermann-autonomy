@@ -15,10 +15,12 @@ from transfer_report import score
 
 BASE = Path(__file__).resolve().parent
 ROUTES = {"rooms": "reference_route.json", "wide": "wide2.json"}
+RESERVED = {"rooms": "rooms94.json", "wide": "long99.json"}
+PLANNING_CAPS = {"rooms": 0.94, "wide": 0.99}
 SEEDS = {"Nominal": None, "17": 17, "43": 43}
 
 
-def run_one(root, route, label):
+def run_one(root, route, label, reserve=False):
     name = route + label
     out = root / name
     (out / "ipc").mkdir(parents=True)
@@ -48,7 +50,16 @@ def run_one(root, route, label):
         "--scan-map",
         str(root / "map.npy"),
     ]
-    if route == "wide":
+    if reserve:
+        sim += [
+            "--route",
+            str(root / RESERVED[route]),
+            "--curvature-cap",
+            "1.09",
+            "--guard-delay-ms",
+            "80",
+        ]
+    elif route == "wide":
         sim += ["--route", str(root / ROUTES[route])]
     if SEEDS[label] is not None:
         sim += ["--stress-seed", label]
@@ -95,7 +106,7 @@ def run_one(root, route, label):
         )
 
 
-def audit(root):
+def audit(root, reserve=False):
     paths = [
         BASE / ROUTES["rooms"],
         root / "alternate.json",
@@ -103,9 +114,14 @@ def audit(root):
         root / "map.npy",
     ]
     results = {}
-    for route, filename in ROUTES.items():
+    if reserve:
+        from driver_replay import evaluate, load_config
+
+        paths.remove(root / ROUTES["wide"])
+        paths.extend(root / name for name in RESERVED.values())
+    for route, filename in (RESERVED if reserve else ROUTES).items():
         target = json.loads(paths[int(route == "wide")].read_text())["goal"]
-        for label, seed in SEEDS.items():
+        for label, seed in ({"17": 17} if reserve else SEEDS).items():
             folder = root / (route + label)
             report = score(folder)
             if (
@@ -123,6 +139,20 @@ def audit(root):
                 report["failed"].append("original_goal")
             if report["path_m"] < 20:
                 report["failed"].append("distance")
+            if reserve:
+                cfg = load_config()
+                driver = evaluate(np.load(folder / "physics.npy")[::10, :3], cfg)
+                report["memory_driver"] = driver
+                plan = json.loads((root / filename).read_text())
+                if (
+                    plan.get("curvature_limit") != PLANNING_CAPS[route]
+                    or report.get("curvature_limit") != 1.09
+                    or report.get("guard_delay_ms") != 80
+                    or report["max_curvature"] > 1.09 + 1e-8
+                    or driver["steer_clipped"]
+                    or not driver["watchdog_stopped"]
+                ):
+                    report["failed"].append("steering_reserve")
             results[folder.name] = report
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in paths}
     return {
@@ -136,6 +166,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--audit-only", action="store_true")
+    parser.add_argument(
+        "--reserve",
+        action="store_true",
+        help="Test 0.94/0.99 planning and 1.09 tracking on both routes with seed 17",
+    )
     args = parser.parse_args()
     root = args.root.resolve()
     if not args.audit_only:
@@ -145,28 +180,34 @@ if __name__ == "__main__":
         root.mkdir(parents=True, exist_ok=True)
         if any(root.iterdir()):
             parser.error("Use an empty output directory")
-        for cmd in [
-            ["build_route.py", source, "--alternate", root / "alternate.json"],
-            [
+        commands = [["build_route.py", source, "--alternate", root / "alternate.json"]]
+        for route, filename in (RESERVED if args.reserve else {"wide": ROUTES["wide"]}).items():
+            target = BASE / ROUTES["rooms"] if route == "rooms" else root / "alternate.json"
+            command = [
                 "build_route.py",
                 source,
                 "--alternate",
-                root / "wide2.json",
+                root / filename,
                 "--clearance-target",
-                root / "alternate.json",
-            ],
+                target,
+            ]
+            if args.reserve:
+                command += ["--curvature-cap", str(PLANNING_CAPS[route]), "--envelope", "standard"]
+            commands.append(command)
+        commands.append(
             [
                 "scan_localization.py",
                 root / "map.npy",
                 BASE / ROUTES["rooms"],
                 root / "alternate.json",
-            ],
-        ]:
+            ]
+        )
+        for cmd in commands:
             subprocess.run([sys.executable, *cmd], cwd=BASE, check=True, stdout=sys.stderr)
         for route in ROUTES:
-            for label in SEEDS:
+            for label in ["17"] if args.reserve else SEEDS:
                 print(f"Running {route}{label}", file=sys.stderr, flush=True)
-                run_one(root, route, label)
-    report = audit(root)
+                run_one(root, route, label, args.reserve)
+    report = audit(root, args.reserve)
     print(json.dumps(report, indent=2, allow_nan=False))
     sys.exit(0 if report["passed"] else 1)

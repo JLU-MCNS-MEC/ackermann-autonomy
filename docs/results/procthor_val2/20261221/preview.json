@@ -1,0 +1,44 @@
+{
+  "pathA.json": {
+    "min_extra_half_width_m": -0.036889083227936215,
+    "waypoint": 266,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "res106.json": {
+    "min_extra_half_width_m": -0.039370512536847646,
+    "waypoint": 233,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "rooms94.json": {
+    "min_extra_half_width_m": 0.0439439369540115,
+    "waypoint": 226,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "long94.json": {
+    "min_extra_half_width_m": 0.009571078718087656,
+    "waypoint": 394,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "long97.json": {
+    "min_extra_half_width_m": 0.021972532919809495,
+    "waypoint": 545,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "long99.json": {
+    "min_extra_half_width_m": 0.034355691603991434,
+    "waypoint": 536,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  },
+  "long100.json": {
+    "min_extra_half_width_m": 0.03192197225794663,
+    "waypoint": 528,
+    "yaw_gain": 0.93,
+    "tracking_limit": 1.09
+  }
+}

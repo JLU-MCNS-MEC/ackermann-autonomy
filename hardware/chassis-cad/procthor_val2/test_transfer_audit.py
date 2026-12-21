@@ -9,6 +9,7 @@ import numpy as np
 
 import transfer_suite as suite
 from driver_replay import evaluate, load_config
+from route_preview import preview
 from transfer_report import score
 
 
@@ -50,6 +51,26 @@ class AuditTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertIn("original_goal", result["runs"]["wide17"]["failed"])
 
+    def test_reserved_steering(self):
+        for route, filename in suite.RESERVED.items():
+            folder = self.root / (route + "17")
+            (self.root / filename).write_text(
+                json.dumps({"curvature_limit": suite.PLANNING_CAPS[route]})
+            )
+            self.items[folder].update(
+                route=filename, max_curvature=1.09, curvature_limit=1.09, guard_delay_ms=80
+            )
+            log = np.zeros((21, 5))
+            log[:, 0] = np.arange(1, 22) * 0.002
+            log[:, 1] = 0.2
+            log[:, 2] = 1.09
+            np.save(folder / "physics.npy", log)
+        with patch.object(suite, "score", side_effect=self.items.get):
+            self.assertTrue(suite.audit(self.root, True)["passed"])
+            log[:, 2] = 1.31
+            np.save(folder / "physics.npy", log)
+            self.assertFalse(suite.audit(self.root, True)["passed"])
+
     def test_mixed_profiles(self):
         self.items[self.root / "rooms43"]["stress_seed"] = 17
         with (
@@ -66,6 +87,18 @@ class AuditTests(unittest.TestCase):
         (self.root / "rounds.jsonl").write_text("")
         with self.assertRaises(ValueError):
             score(self.root)
+
+
+class PreviewTests(unittest.TestCase):
+    def test_margin(self):
+        route = {"waypoints_xy": [[0.05 * i, 0.0] for i in range(30)], "yaw_rad": [0.0] * 30}
+        points = np.array([[0.65, 0.36, 0.55], [0.45, 0.01, 0.01]])
+        self.assertAlmostEqual(preview(route, points)["min_extra_half_width_m"], 0.05)
+        self.assertIsNone(preview(route, points + [5, 0, 0])["waypoint"])
+        with self.assertRaises(ValueError):
+            preview(route, points, limit=0)
+        with self.assertRaises(ValueError):
+            preview(route, points[1:])
 
 
 class DriverTests(unittest.TestCase):

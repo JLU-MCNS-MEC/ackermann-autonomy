@@ -48,18 +48,21 @@ def _first_hit(points, curvature, wheelbase, steps):
     return blocked.argmax() if blocked.any() else None
 
 
-def speed_limit(gap):
+def speed_limit(gap, extra_delay=0.0):
     """Solve v * reaction + v^2 / (2 * decel) <= gap - reserve."""
+    if not math.isfinite(extra_delay) or extra_delay < 0:
+        raise ValueError("Additional reaction time must be nonnegative and finite")
     if not math.isfinite(gap) or gap <= RESERVE + 0.001:
         return 0.0
-    v0 = DECEL * REACTION
+    v0 = DECEL * (REACTION + extra_delay)
     return min(0.25, math.sqrt(v0 * v0 + 2 * DECEL * (gap - RESERVE)) - v0)
 
 
 class LidarGuard:
     """Latch faults and stops until the simulation ends. Only forward motion is supported."""
 
-    def __init__(self, wheelbase):
+    def __init__(self, wheelbase, extra_delay=0.0):
+        self.extra_delay = extra_delay
         self.wheelbase = wheelbase
         self.stamp = None
         self.world = np.empty((0, 2))
@@ -106,7 +109,7 @@ class LidarGuard:
         pts = (self.world - xy) @ frame.T
         pts = pts[(pts[:, 0] >= -0.6) & (pts[:, 0] < 1.15) & (abs(pts[:, 1]) < 0.95)]
         self.gap = min(swept_gap(pts, k, self.wheelbase) for k in (current, desired))
-        self.limit = speed_limit(self.gap)
+        self.limit = speed_limit(self.gap, self.extra_delay)
         if self.limit == 0.0:
             self.reason = "lidar stop"
 

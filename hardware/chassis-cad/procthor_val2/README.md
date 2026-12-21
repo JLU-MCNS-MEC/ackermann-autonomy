@@ -194,3 +194,17 @@ done
 "$SIM_PYTHON" -m unittest discover
 (cd ../habitat_export && "$SIM_PYTHON" -m unittest test_lightnav_worker)
 ```
+
+### 预留转向余量
+
+驱动配置的默认轴距 0.56 m 和虚拟前轮转角上限 0.55 rad 对应几何曲率上限约 1.095 m⁻¹。该配置尚未实车标定。附加试验把五房间和厨房路线的规划曲率分别限制在 0.94 和 0.99 m⁻¹，局部控制上限设为 1.09 m⁻¹，为跟踪误差留出修正空间。全局路线重新搜索，原目标保持不变。
+
+```bash
+reserve=$(mktemp -d)
+"$SIM_PYTHON" transfer_suite.py "$reserve" --reserve > "$reserve.json"
+"$SIM_PYTHON" transfer_suite.py "$reserve" --reserve --audit-only
+```
+
+此附加批次运行五房间和厨房各一次，均使用扰动种子 17。通过 `--guard-delay-ms 80` 为 60 ms 的命令延迟和 20 ms 指令保持额外留出制动距离。审计读取驱动 YAML 并用内存执行器检查转角限幅与看门狗。通过条件还包括每条路线至少 20 m、实际停车位置同时距规划终点与原目标不超过 0.10 m、无非地面接触、定位和加速度达标、重放通过。
+
+单独规划用 `build_route.py "$LIGHTNAV_SOURCE" --alternate <新文件> --clearance-target <原路线> --curvature-cap 0.94 --envelope standard`。包络选项 `standard`、`medium`、`wide` 的半长和半宽依次为 (0.37, 0.32)、(0.39, 0.345)、(0.415, 0.37) m。规划上限同时写入路线文件。仿真默认沿用该值，显式添加 `--curvature-cap 1.09` 才启用更大的跟踪余量，上限不得超过 MJCF 能力。原有无曲率字段的路线只限制执行端可能导致提前停车，详见[迁移日志](../../../docs/experiments/lightnav_transfer.md)。

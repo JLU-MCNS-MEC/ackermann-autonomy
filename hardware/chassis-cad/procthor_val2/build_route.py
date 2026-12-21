@@ -13,7 +13,14 @@ parser.add_argument('lightnav_source',type=Path)
 parser.add_argument('--scene-only',action='store_true',help='Use the saved reference route')
 parser.add_argument('--alternate', type=Path, help='Save a second long route and leave the default scene and route intact')
 parser.add_argument('--clearance-target', type=Path, help='Replan the alternate long approach with extra clearance around the given target')
+parser.add_argument('--curvature-cap', type=float, help='Limit planning arcs in inverse metres when replanning')
+parser.add_argument('--envelope', choices=['standard', 'medium', 'wide'], help='Occupancy rectangle for a curvature-limited route')
 args=parser.parse_args()
+if args.curvature_cap is not None and (not args.clearance_target or not 0 < args.curvature_cap <= 1.30):
+    parser.error('Use --clearance-target and a curvature cap in (0, 1.30]')
+if args.envelope and args.curvature_cap is None:
+    parser.error('--envelope requires --curvature-cap')
+cap = args.curvature_cap or 1.30
 if args.clearance_target and not args.alternate:
     parser.error('--clearance-target requires --alternate')
 if args.alternate and (args.scene_only or args.alternate.exists()):
@@ -76,7 +83,8 @@ bins=48
 angle_step=2*math.pi/bins
 u,v=np.meshgrid(np.arange(-7,8)*res,np.arange(-7,8)*res)
 invalid=[]
-half_length,half_width=(.415,.37) if args.clearance_target else (.37,.32)
+envelope = args.envelope or ('wide' if args.clearance_target else 'standard')
+half_length,half_width={'standard':(.37,.32), 'medium':(.39,.345), 'wide':(.415,.37)}[envelope]
 for n in range(bins):
     t=n*angle_step
     footprint=(abs(u*np.cos(t)+v*np.sin(t))<half_length)&(abs(-u*np.sin(t)+v*np.cos(t))<half_width)
@@ -101,7 +109,7 @@ st=cell(*starts); poses={st:starts};dist={st:0};parent={};q=[(0,st)]
 while q:
     cost,a=heapq.heappop(q)
     if cost!=dist[a]:continue
-    for k in [0,.65,-.65,1.30,-1.30]:
+    for k in [0,cap/2,-cap/2,cap,-cap]:
         traj=action(poses[a],k)
         if traj is None:continue
         b=cell(*traj[-1])
@@ -114,11 +122,14 @@ if args.alternate:
     choices=(a for a in dist if 21 < dist[a] < 28 and clear[a[:2]] >= .72)
     if args.clearance_target:
         target=json.loads(args.clearance_target.read_text())
+        if args.curvature_cap:
+            # Reuse the target's known stopping area, including narrow terminal rooms.
+            choices=(a for a in dist if 20 < dist[a] < 60)
         def score(a):
             heading=math.remainder(poses[a][2]-target['yaw_rad'][-1],2*math.pi)
-            return math.dist(poses[a][:2],target['goal'])+.2*abs(heading)
-        end=min(choices,key=score)
-        if math.dist(poses[end][:2],target['goal'])>.10:
+            return math.dist(poses[a][:2],target['goal'])+(.04 if args.curvature_cap else .2)*abs(heading)
+        end=min(choices,key=score,default=None)
+        if end is None or math.dist(poses[end][:2],target['goal'])>.10:
             raise RuntimeError("No long approach within goal tolerance")
     else:
         end=max(choices,key=lambda a:(math.dist(poses[a][:2], poses[end][:2]), a))
@@ -137,6 +148,8 @@ for x,y in xy:
             if not names or names[-1]!=label:names.append(label)
             break
 result=dict(source='Ai2 MolmoSpaces ProcTHOR val_2, CC BY 4.0; LightNav-0.5 demo',route_type='forward Ackermann reference, swept rectangle, 0.08 m grid, 48 headings',room_sequence=names,start=xy[0].tolist(),goal=xy[-1].tolist(),length_m=np.linalg.norm(np.diff(xy,axis=0),axis=1).sum(),waypoints_xy=xy.tolist(),yaw_rad=[p[2] for p in trace])
+if args.curvature_cap:
+    result.update(curvature_limit=cap, envelope=envelope, requested_goal=target['goal'])
 (args.alternate or out/'reference_route.json').write_text(json.dumps(result,indent=2))
 print({k:v for k,v in result.items() if k not in ('waypoints_xy','yaw_rad')})
 if args.alternate:sys.exit(0)

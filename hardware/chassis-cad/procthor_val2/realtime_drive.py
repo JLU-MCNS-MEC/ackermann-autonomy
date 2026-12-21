@@ -60,6 +60,8 @@ def run(
     if reply.exists() or (out / "ipc/request.npz").exists() or (out / "rounds.jsonl").exists():
         raise ValueError("Use a fresh output directory for each simulation")
     route = np.asarray(reference["waypoints_xy"])
+    # Longer detours can exceed the original 150 s scenario timeout.
+    timeout = max(150.0, 15.0 + np.linalg.norm(np.diff(route, axis=0), axis=1).sum() / 0.18)
     tracker = Tracker(route, reference["yaw_rad"], length, limit)
     dt = model.opt.timestep
     if not np.isclose(dt, 0.002):
@@ -84,7 +86,7 @@ def run(
     epoch = None
     row = None
     stop = False
-    guard = LidarGuard(length) if args.lidar_guard else None
+    guard = LidarGuard(length, args.guard_delay_ms / 1000) if args.lidar_guard else None
     halted = None
     loc = None
     estimates = []
@@ -343,7 +345,7 @@ def run(
                         and np.linalg.norm(data.qvel[:2]) < 0.01
                         else "goal missed"
                     )
-                elif now >= 150:
+                elif now >= timeout:
                     state = "timeout"
                 row = dashboard.sample_live(
                     data, n, state, source, index, target, points, speed, 0.05 if step else 0.0
@@ -409,6 +411,8 @@ def run(
             )
         summary = {
             "horizon": args.horizon,
+            "curvature_limit": limit,
+            "guard_delay_ms": args.guard_delay_ms,
             "localization": "icp" if loc else "truth",
             "stress_seed": args.stress_seed,
             "route": args.route.name if args.route else "reference_route.json",

@@ -11,6 +11,7 @@ import mujoco as mj
 import numpy as np
 
 import drive_dashboard as dashboard
+from horizon import route_limit
 from tracking import Tracker, choose_prediction
 
 base = Path(__file__).resolve().parent
@@ -57,7 +58,20 @@ parser.add_argument(
     type=int,
     help="Inject scan noise, dropout, encoder scale bias and 60 ms actuation delay",
 )
+parser.add_argument(
+    "--curvature-cap", type=float, help="Additional rear-axle curvature cap in inverse metres"
+)
+parser.add_argument(
+    "--guard-delay-ms",
+    type=int,
+    default=0,
+    help="Additional actuation latency in the guard braking envelope",
+)
 args = parser.parse_args()
+if args.guard_delay_ms < 0 or args.guard_delay_ms and not args.lidar_guard:
+    parser.error("Use --lidar-guard and nonnegative guard delay")
+if args.curvature_cap is not None and (not args.realtime or not 0 < args.curvature_cap <= KMAX):
+    parser.error("Use a positive curvature within the MJCF steering limit and --realtime")
 if (args.route or args.horizon or args.scan_map) and not args.realtime:
     parser.error("Route, horizon and map options require --realtime")
 if args.scan_map and not args.lidar_guard:
@@ -73,6 +87,10 @@ if not args.realtime and args.request_interval_ms != 600:
 out = args.output
 ipc = out / "ipc"
 reference = json.loads((args.route or base / "reference_route.json").read_text())
+try:
+    curvature_limit = route_limit(reference, args.curvature_cap, KMAX)
+except ValueError as exc:
+    parser.error(str(exc))
 route = np.asarray(reference["waypoints_xy"])
 model = mj.MjModel.from_xml_path(str(base / "apartment_rover.xml"))
 model.geom("mid360_fov_plane").rgba[3] = 0
@@ -117,7 +135,19 @@ if args.realtime:
     def contact_pair(g, h):
         return robot[g] != robot[h] and floor not in (g, h)
 
-    run(args, model, data, reference, contact, contact_pair, clear_arc, drive, basis, L, KMAX)
+    run(
+        args,
+        model,
+        data,
+        reference,
+        contact,
+        contact_pair,
+        clear_arc,
+        drive,
+        basis,
+        L,
+        curvature_limit,
+    )
     sys.exit(0)
 
 

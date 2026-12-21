@@ -51,3 +51,18 @@ class CornerSpeed:
         target = min(0.25, np.sqrt(0.06 / max(abs(k), 1e-6)))
         self.cap += (target - self.cap) * dt / 0.28
         return self.cap
+
+
+def route_limit(reference, requested, physical):
+    """Default to the plan limit. An explicit larger tracking cap allows steering correction."""
+    if not np.isfinite(physical) or physical <= 0:
+        raise ValueError("Invalid physical curvature limit")
+    cap = requested if requested is not None else physical
+    if not 0 < cap <= physical:
+        raise ValueError("Requested curvature must be positive and within the MJCF limit")
+    if "curvature_limit" in reference:
+        planned = float(reference["curvature_limit"])
+        if not 0 < planned <= cap:
+            raise ValueError("Replan with a curvature cap compatible with this controller")
+        return planned if requested is None else cap
+    return cap

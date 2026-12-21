@@ -44,6 +44,14 @@ class GuardTests(unittest.TestCase):
         guard.update(1.32, np.zeros(2), np.eye(2), 0.0, 0.0)
         self.assertEqual(guard.apply(0.25, 0.002), 0.0)
 
+    def test_actuation_delay(self):
+        self.assertAlmostEqual(speed_limit(0.20, 0), speed_limit(0.20))
+        self.assertLess(speed_limit(0.20, 0.08), speed_limit(0.20))
+        self.assertEqual(speed_limit(0.08, 0.08), 0.0)
+        for bad in [-1.0, np.inf, np.nan]:
+            with self.assertRaises(ValueError):
+                speed_limit(0.2, bad)
+
     def test_disappearing_obstacle(self):
         guard = LidarGuard(L)
         guard.ingest(0, np.zeros(2), np.eye(2), np.array([[0, 1.4, 0.075]]))

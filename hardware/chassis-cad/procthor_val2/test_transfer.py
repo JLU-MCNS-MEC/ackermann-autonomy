@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from horizon import CornerSpeed, fit_arc
+from horizon import CornerSpeed, fit_arc, route_limit
 from scan_localization import Localizer, axes, features
 
 
@@ -20,6 +20,19 @@ class ArcTests(unittest.TestCase):
         self.assertAlmostEqual(k, 1.0, delta=0.04)
         self.assertLess(error, 0.02)
         self.assertIsNone(self.fit(pos, k=-1.0)[0])
+
+    def test_route_limit(self):
+        self.assertEqual(route_limit({}, None, 1.31), 1.31)
+        self.assertEqual(route_limit({}, 1.09, 1.31), 1.09)
+        route = {"curvature_limit": 1.09}
+        self.assertEqual(route_limit(route, 1.09, 1.31), 1.09)
+        self.assertEqual(route_limit(route, None, 1.31), 1.09)
+        self.assertEqual(route_limit(route, 1.12, 1.31), 1.12)
+        for cap in [0.0, np.nan, 1.32, 1.08]:
+            with self.assertRaises(ValueError):
+                route_limit(route, cap, 1.31)
+        with self.assertRaises(ValueError):
+            route_limit({"curvature_limit": np.inf}, None, 1.31)
 
     def test_retimed(self):
         pred = np.zeros((10, 3))
