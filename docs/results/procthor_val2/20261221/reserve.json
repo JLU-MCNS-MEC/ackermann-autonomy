@@ -1,0 +1,134 @@
+{
+  "sha256": {
+    "reference_route.json": "a086f60e615940c8d006e4feb8094c667283ea8b9f3137982e5842287e30e7cb",
+    "alternate.json": "5ec5af5c740e9d860a7f3ff948334aa387d54b2811bd81a957c8b8ed4a28bc9e",
+    "map.npy": "97f7fe0527f7109eda0bb77fc6fe1653cbe0536088486da7fa957c163fc98730",
+    "rooms94.json": "2dc8b9965ac75e447518bd34d5a22baaf615231298d14c0053d300ea34ea7612",
+    "long99.json": "c7572b9b256eb72e86a643d42ea500b0111a6df0595bb8af752a4eda1935e4be"
+  },
+  "passed": true,
+  "runs": {
+    "rooms17": {
+      "horizon": true,
+      "curvature_limit": 1.09,
+      "guard_delay_ms": 80,
+      "localization": "icp",
+      "stress_seed": 17,
+      "route": "rooms94.json",
+      "state": "goal reached",
+      "route_supervised": true,
+      "vehicle_hint": true,
+      "lidar_guard": true,
+      "guard_reason": "lidar stop",
+      "progress": 420,
+      "time_s": 84.45,
+      "wall_s": 84.4597276719287,
+      "rounds": 90,
+      "error_m": 0.01288631256059349,
+      "contacts": [],
+      "path_m": 20.27764395609678,
+      "final_speed_mps": 0.0005075727713547826,
+      "max_accel_50ms": 0.38473064154194714,
+      "max_accel_2ms": 2.0127299403483834,
+      "max_curvature": 1.0637668248755734,
+      "max_speed_cmd": 0.25,
+      "position_p95_m": 0.005697429070800269,
+      "position_max_m": 0.032176370177255234,
+      "model_fraction": 0.528297418896519,
+      "inference": {
+        "replies": 89,
+        "frequency_hz": 1.0780038759689923,
+        "median_age_s": 0.8200000000000003,
+        "age_p95_s": 1.2199999999999989,
+        "over_one_second": 20,
+        "sources": {
+          "model + route": 66,
+          "route recovery": 23
+        },
+        "median_generation_ms": 689.2128828912973,
+        "median_ms": {
+          "read": 7.50822713598609,
+          "observe": 52.69012087956071,
+          "predict": 709.5419652760029,
+          "generate": 689.2128828912973,
+          "camera_and_send": 28.271842747926712,
+          "return_and_poll": 9.054251946508884,
+          "end_to_end": 820.4250801354647
+        }
+      },
+      "replay": "physics steps 42225 max qpos error 0.0 contacts 0",
+      "failed": [],
+      "original_goal_error_m": 0.06266095684147063,
+      "memory_driver": {
+        "samples": 4223,
+        "steer_clipped": 0,
+        "peak_curvature_error": 3.3306690738754696e-16,
+        "peak_rpm": 34,
+        "peak_speed_error_mps": 0.004318686065944821,
+        "peak_yaw_rate_error_radps": 0.02143126012043424,
+        "watchdog_stopped": true
+      }
+    },
+    "wide17": {
+      "horizon": true,
+      "curvature_limit": 1.09,
+      "guard_delay_ms": 80,
+      "localization": "icp",
+      "stress_seed": 17,
+      "route": "long99.json",
+      "state": "goal reached",
+      "route_supervised": true,
+      "vehicle_hint": true,
+      "lidar_guard": true,
+      "guard_reason": null,
+      "progress": 708,
+      "time_s": 142.25,
+      "wall_s": 142.25436403788626,
+      "rounds": 171,
+      "error_m": 0.01710974403972069,
+      "contacts": [],
+      "path_m": 34.33497729455932,
+      "final_speed_mps": 0.0003343559972388815,
+      "max_accel_50ms": 0.3409933904310508,
+      "max_accel_2ms": 2.145887937947898,
+      "max_curvature": 1.0899999999999945,
+      "max_speed_cmd": 0.24999999999999806,
+      "position_p95_m": 0.008047494090933475,
+      "position_max_m": 0.032176370177255234,
+      "model_fraction": 0.5842823000140588,
+      "inference": {
+        "replies": 170,
+        "frequency_hz": 1.2122076440387906,
+        "median_age_s": 0.7800000000000011,
+        "age_p95_s": 0.879999999999999,
+        "over_one_second": 0,
+        "sources": {
+          "route recovery": 61,
+          "model + route": 109
+        },
+        "median_generation_ms": 684.0234496630728,
+        "median_ms": {
+          "read": 6.528773112222552,
+          "observe": 48.597536981105804,
+          "predict": 705.1174154039472,
+          "generate": 684.0234496630728,
+          "camera_and_send": 25.19382000900805,
+          "return_and_poll": 10.15599095262587,
+          "end_to_end": 781.3779595308006
+        }
+      },
+      "replay": "physics steps 71125 max qpos error 0.0 contacts 0",
+      "failed": [],
+      "original_goal_error_m": 0.005755866759351414,
+      "memory_driver": {
+        "samples": 7113,
+        "steer_clipped": 0,
+        "peak_curvature_error": 3.3306690738754696e-16,
+        "peak_rpm": 34,
+        "peak_speed_error_mps": 0.00432014826574529,
+        "peak_yaw_rate_error_radps": 0.02148562337654719,
+        "watchdog_stopped": true
+      }
+    }
+  }
+}

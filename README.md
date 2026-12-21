@@ -4,6 +4,8 @@
 
 **截至 2026-12-21**，ProcTHOR 公寓的五房间、厨房两条路线分别跑了正常配置和两个扰动种子。6 次均到达，累计 144.29 m，非地面接触 0 次，对原目标最大停车误差 9.21 cm。在线跟踪使用后轮编码器和雷达地图定位，仍依赖离线地图、已知起点和路线监督。
 
+**[低速迁移附加试验](docs/experiments/lightnav_transfer.md#附加批次的制动补偿结果)**　在重规划时预留转向修正余量，制动计算增加 80 ms 执行延迟。扰动种子 17 下实驶 20.28 m 和 34.33 m，距原目标分别为 6.27 cm 和 0.58 cm。默认底盘驱动离线回放 11,336 条指令，转角限幅 0 次。[复现方式](hardware/chassis-cad/procthor_val2/README.md#预留转向余量)
+
 **实车暂未放行。** 独立箱体测试中，现有 23° 雷达漏检了起步时距车身中心 0.9 m 的 10 cm 高箱体，发生碰撞。底盘驱动默认几何参数也与仿真不一致。当前结果支持继续离线和隔离台架验证。
 
 [迁移日志及失败案例](docs/experiments/lightnav_transfer.md) · [六次运行指标](docs/results/procthor_val2/20261221/transfer.json) · [复现实验](hardware/chassis-cad/procthor_val2/README.md#长程迁移回归) · [运行 Gazebo](docs/gazebo_quickstart.md) · [交接记录](docs/project_handoff.md)
