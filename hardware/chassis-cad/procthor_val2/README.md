@@ -148,15 +148,49 @@ trap - EXIT
 ```
 
 - `--vehicle-hint` 在任务文本中追加轴距 0.435 m、后轴最小转弯半径 0.762 m、仅前进和无法原地旋转。半径由轴距、轮距 0.450 m 和内轮最大转角 39° 推算。查看 `rounds.jsonl` 中的 `hint` 可核查实际输入。
-- `--lidar-guard` 改用 10 Hz 模拟点云预估停车距离。按采集位姿补偿后，控制器以 50 Hz 检查车体高度 0.035–0.75 m 的回波，沿当前和目标曲率分别前探 0.60 m，取更短的可用距离。先以 1 cm 步长搜索，再将首个命中区间细分到 1 mm。按 0.15 s 反应时间、0.30 m/s² 减速度和 8 cm 余量计算速度目标。空帧、非有限回波、超过 0.30 s 未更新或距离降至 8.1 cm 时锁定停车。
+- `--lidar-guard` 改用 10 Hz 模拟点云预估停车距离。按采集位姿补偿后，控制器以 50 Hz 检查车体高度 0.055–0.75 m 的回波，以 1.5 cm 平面栅格保留最近 7 s 的观测，沿当前和目标曲率分别前探 0.60 m，取更短的可用距离。先以 1 cm 步长搜索，再将首个命中区间细分到 1 mm。按 0.15 s 反应时间、0.30 m/s² 减速度和 8 cm 余量计算速度目标。空帧、非有限回波、超过 0.30 s 未更新或距离降至 8.1 cm 时锁定停车。
 - `guard.csv` 记录控制时刻、扫描时刻、估算距离、速度上限、更新前的指令和停车原因。制动期间指令可能短时高于目标上限。终点减速期间触发雷达停车时，仍需距目标小于 0.18 m 且速度低于 0.01 m/s 才判为到达。检查 `scene_contacts.json` 中的 `guard_reason` 可区分停车原因。
 
 ### 固定画面验证
 
 从实时基线抽取 12 个时刻，按 10 Hz 重绘每组最多 8 帧 RGB，每组重置历史并保持路线提示一致。仅将 `point_turn` 改为 `Ackermann steering` 时，6 组轨迹编码改变。再追加几何提示时，4 组编码改变。三组分别有 6、6、5 次输出 `<rotl>` 或 `<rotr>`。例如首组追加提示后，末点前向仅 5 mm，航向却变化 1.44 rad。模型仍可能给出底盘难以执行的动作。[逐组编码与末点](../../../docs/results/procthor_val2/20261221/embodiment.json)
 
-运行 `"$SIM_PYTHON" -m unittest test_realtime test_lidar_guard` 检查几何、限速和扫描中断。生成公寓 XML 后，测试还会在内存中添加 0.8 m 高的箱体，验证停车和断流。雷达不参与模型推理，也没有绕障重规划。全局路线仍使用已知场景，点云补偿仍依赖仿真位姿。低矮物体、近场盲区和移动障碍物有待独立验证。
+运行 `"$SIM_PYTHON" -m unittest test_realtime test_lidar_guard` 检查几何、限速和扫描中断。生成公寓 XML 后，测试还会在内存中添加 0.8 m 高的箱体，验证停车和断流。雷达不参与模型推理，也没有绕障重规划。全局路线仍使用已知场景，点云补偿默认依赖仿真位姿，启用 `--scan-map` 后使用编码器和点云配准。近场低障碍仍可能漏检，详见下方专项验证。
 
 ### 路线监督下的联合测试
 
 8 帧模式下同时开启两个选项，实驶 25.199 m，耗时 103.50 s。终点附近由雷达触发停车，误差 2.92 cm，非地面接触 0 次。行驶中 53/136 轮融合模型航点，其余依靠路线恢复。50 ms 切向加速度绝对峰值为 0.298 m/s²，2 ms 差分峰值为 1.277 m/s²。两次试验同时改变了距离分辨率和停车阈值，异步推理时序也有差别。[两次运行指标](../../../docs/results/procthor_val2/20261221/guard.json)
+
+## 长程迁移回归
+
+[逐轮日志与验收口径](../../../docs/experiments/lightnav_transfer.md)记录了未通过的试验和复测数据。本节仅执行离线处理和无窗口仿真。需先按前文生成 `apartment_rover.xml`，准备独立的推理和仿真 Python 环境。驱动离线回放还需要 PyYAML。
+
+```bash
+export LIGHTNAV_SOURCE LIGHTNAV_MODEL INFER_PYTHON
+# 若推理依赖装在环境外，另设置 INFER_PYTHONPATH
+export MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1
+lab=$(mktemp -d)
+"$SIM_PYTHON" transfer_suite.py "$lab" > "$lab.json"
+"$SIM_PYTHON" transfer_suite.py "$lab" --audit-only
+"$SIM_PYTHON" driver_replay.py "$lab"/{rooms,wide}{Nominal,17,43}
+```
+
+使用绝对路径设置环境变量。脚本生成原厨房路线、加大净空的厨房路线及点云地图，再串行运行两条路线的正常和两个扰动配置。六项运行目录分别保存启动参数、推理日志、50 Hz 定位误差、轨迹、接触、雷达、500 Hz 执行指令及重放检查。回归未通过时脚本以非零状态退出，保留失败数据。仅审计现有结果可用 `--audit-only`。仿真运行时序受 GPU 负载影响，种子只固定传感器噪声序列。
+
+- `--horizon` 使用重定时多航点拟合和弯道速度上限，`--vehicle-hint` 仍只影响任务文本。
+- `--scan-map map.npy` 要求启用 `--lidar-guard`。编码器积分给出位姿初值，雷达 ICP 在采集时刻修正位置与航向，并将修正传播到当前帧。地图采用两条原始路线采样，重新规划厨房路线后未重建地图。地图构建用仿真已知采样位置，在线跟踪依赖已知起点和参考路线。仿真真值保留用于生成传感器、接触与终点判定、统计及重放。
+- `--route` 接受同起点的预规划文件。固定地图面板无法显示其他路线，运行时需用 `--headless`。用 `--stress-seed 17` 或 `--stress-seed 43` 显式启用扰动。
+- `driver_replay.py` 只在内存里调用驱动控制器，以 50 Hz 对比默认参数和仿真几何。无 ROS 发布、设备初始化或真实电机反馈。
+
+专项复测可在同一环境中运行以下命令。故障测试每次使用新目录，故障前的回包只用于触发控制流程。障碍物工具会记录碰撞和未停车用例，不能仅按退出码判断结果。
+
+```bash
+for fault in map scan inference; do
+  "$SIM_PYTHON" fault_replay.py "$fault" "$lab/fault-$fault" "$lab/map.npy" \
+    --records "$lab/roomsNominal/rounds.jsonl"
+done
+"$SIM_PYTHON" obstacle_probe.py --tilt 23
+"$SIM_PYTHON" obstacle_probe.py --tilt 33
+"$SIM_PYTHON" -m unittest discover
+(cd ../habitat_export && "$SIM_PYTHON" -m unittest test_lightnav_worker)
+```

@@ -12,7 +12,12 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('lightnav_source',type=Path)
 parser.add_argument('--scene-only',action='store_true',help='Use the saved reference route')
 parser.add_argument('--alternate', type=Path, help='Save a second long route and leave the default scene and route intact')
+parser.add_argument('--clearance-target', type=Path, help='Replan the alternate long approach with extra clearance around the given target')
 args=parser.parse_args()
+if args.clearance_target and not args.alternate:
+    parser.error('--clearance-target requires --alternate')
+if args.alternate and (args.scene_only or args.alternate.exists()):
+    parser.error('Use a fresh --alternate path without --scene-only')
 demo=args.lightnav_source.resolve()/'mujoco_demo'
 sys.path.insert(0,str(demo))
 from vln_mujoco.model import load_scene_xml,INDOOR
@@ -71,9 +76,10 @@ bins=48
 angle_step=2*math.pi/bins
 u,v=np.meshgrid(np.arange(-7,8)*res,np.arange(-7,8)*res)
 invalid=[]
+half_length,half_width=(.415,.37) if args.clearance_target else (.37,.32)
 for n in range(bins):
     t=n*angle_step
-    footprint=(abs(u*np.cos(t)+v*np.sin(t))<.37)&(abs(-u*np.sin(t)+v*np.cos(t))<.32)
+    footprint=(abs(u*np.cos(t)+v*np.sin(t))<half_length)&(abs(-u*np.sin(t)+v*np.cos(t))<half_width)
     invalid.append(binary_dilation(occupied,footprint))
 # Integrate rear-axle motion, checking center positions along forward-only arcs.
 half=.435/2
@@ -105,8 +111,17 @@ while q:
 end=max(dist,key=lambda a: math.dist(starts[:2],poses[a][:2]))
 if args.alternate:
     # Find a long approach to a different goal with room to brake.
-    end=max((a for a in dist if 21 < dist[a] < 28 and clear[a[:2]] >= .72),
-            key=lambda a:(math.dist(poses[a][:2], poses[end][:2]), a))
+    choices=(a for a in dist if 21 < dist[a] < 28 and clear[a[:2]] >= .72)
+    if args.clearance_target:
+        target=json.loads(args.clearance_target.read_text())
+        def score(a):
+            heading=math.remainder(poses[a][2]-target['yaw_rad'][-1],2*math.pi)
+            return math.dist(poses[a][:2],target['goal'])+.2*abs(heading)
+        end=min(choices,key=score)
+        if math.dist(poses[end][:2],target['goal'])>.10:
+            raise RuntimeError("No long approach within goal tolerance")
+    else:
+        end=max(choices,key=lambda a:(math.dist(poses[a][:2], poses[end][:2]), a))
 print('reachable oriented states',len(dist),'distance',dist[end],flush=True)
 route=[]
 while end!=st:
