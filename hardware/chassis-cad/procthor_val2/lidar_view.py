@@ -56,11 +56,14 @@ class LidarView:
             v = -.27*x+.39*y+.88*z
             scale = min(172/max(2.,np.max(abs(u))),137/max(2.,np.ptp(v)))
             origin_v = 82 + scale*(np.max(v)+np.min(v))*.5
+            heights=np.clip(z,0,2.6)
+            colors=np.column_stack([np.interp(heights,[0,1.1,2.6],values)
+                                    for values in ([55,70,255],[146,233,186],[235,152,60])])
+            pixels=np.column_stack((188+scale*u,origin_v-scale*v))
+            # Preserve depth order at overlapping points, including pixel rounding.
             for i in np.argsort(.56*x-.8*y+.45*z):
-                px,py = 188+scale*u[i],origin_v-scale*v[i]
-                rgb=tuple(np.interp(np.clip(z[i],0,2.6),[0,1.1,2.6],values).astype(int)
-                          for values in ([55,70,255],[146,233,186],[235,152,60]))
-                draw.rectangle((px,py,px+1,py+1),fill=rgb)
+                px,py=pixels[i]
+                draw.rectangle((px,py,px+1,py+1),fill=tuple(colors[i].astype(int)))
             draw.ellipse((185,origin_v-3,191,origin_v+3),fill='white')
             draw.line((188,origin_v,188+.57*scale,origin_v-.39*scale),fill='white',width=2)
         self.image=image

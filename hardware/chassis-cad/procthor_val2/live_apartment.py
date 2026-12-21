@@ -1,163 +1,235 @@
-import csv,json,math,os,sys,time
-import drive_dashboard as dashboard
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+import time
 from pathlib import Path
+
 import mujoco as mj
 import numpy as np
-from PIL import Image,ImageDraw
-base=Path(__file__).resolve().parent
-sys.path.insert(0,str(base.parent))
-from mujoco_lightnav import basis,drive,curvature,KMAX,L,GEMINI
-out=Path(sys.argv[1])
-ipc=out/'ipc'
-route=np.array(json.loads((base/'reference_route.json').read_text())['waypoints_xy'])
-model=mj.MjModel.from_xml_path(str(base/'apartment_rover.xml'))
-model.geom('mid360_fov_plane').rgba[3]=0
-model.vis.global_.offheight=360
-data=mj.MjData(model)
-probe=mj.MjData(model)
-mj.mj_step(model,data,nstep=250)
-robot=np.zeros(model.nbody,bool)
-robot[model.body('base_link').id]=True
-for i in range(1,model.nbody):robot[i]|=robot[model.body_parentid[i]]
-robot=robot[model.geom_bodyid]
-floor=model.geom('floor').id
+
+import drive_dashboard as dashboard
+from tracking import Tracker, choose_prediction
+
+base = Path(__file__).resolve().parent
+sys.path.insert(0, str(base.parent))
+from mujoco_lightnav import GEMINI, KMAX, L, basis, drive
+
+parser = argparse.ArgumentParser(description="Run the ProcTHOR Ackermann closed loop.")
+parser.add_argument("output", type=Path)
+parser.add_argument("--realtime",action="store_true",help="Asynchronous sensors and paced physics on Linux")
+parser.add_argument("--headless", action="store_true", help="Skip dashboard rendering")
+parser.add_argument(
+    "--route-supervised",
+    action="store_true",
+    help="In this static simulation only, let a clear route take over on model STOP",
+)
+args = parser.parse_args()
+out = args.output
+ipc = out / "ipc"
+reference = json.loads((base / "reference_route.json").read_text())
+route = np.asarray(reference["waypoints_xy"])
+model = mj.MjModel.from_xml_path(str(base / "apartment_rover.xml"))
+model.geom("mid360_fov_plane").rgba[3] = 0
+model.vis.global_.offheight = 360
+data = mj.MjData(model)
+probe = mj.MjData(model)
+mj.mj_step(model, data, nstep=250)
+robot = np.zeros(model.nbody, bool)
+robot[model.body("base_link").id] = True
+for i in range(1, model.nbody):
+    robot[i] |= robot[model.body_parentid[i]]
+robot = robot[model.geom_bodyid]
+floor = model.geom("floor").id
+
+
 def contact(d):
-    return any(robot[c.geom1]!=robot[c.geom2] and floor not in (c.geom1,c.geom2) for c in d.contact)
-def select(pred,goal,xy,frame):
-    best=None
-    heading=math.atan2(frame[0,1],frame[0,0])
-    for i,(f,l,_) in enumerate(pred):
-        if f<.06 or f>2.:continue
-        k=float(np.clip(curvature(f,l),-KMAX,KMAX))
-        dest=xy+np.array([f,l])@frame
-        if np.linalg.norm(dest-goal)>=np.linalg.norm(xy-goal):continue
-        probe.qpos[:]=data.qpos
-        for dist in np.arange(.02,2.5,.04):
-            a=k*dist
-            dx,dy=(dist,0.) if abs(k)<1e-6 else (math.sin(a)/k,(1-math.cos(a))/k)
-            offset=np.array([dx+L/2*(math.cos(a)-1),dy+L/2*math.sin(a)])
-            probe.qpos[:2]=xy+offset@frame
-            h=(heading+a-math.pi/2)/2
-            probe.qpos[3:7]=[math.cos(h),0,0,math.sin(h)]
-            mj.mj_forward(model,probe)
-            if contact(probe):break
-            if np.linalg.norm(offset-[f,l])<min(.05,.02+.025*f):
-                score=np.linalg.norm(dest-goal)
-                if best is None or score<best[0]:best=(score,i,dest)
+    return any(
+        robot[c.geom1] != robot[c.geom2] and floor not in (c.geom1, c.geom2) for c in d.contact
+    )
+
+
+def clear_arc(xy, frame, k, distance):
+    """Sweep the body center about the rear axle over the next control horizon."""
+    heading = math.atan2(frame[0, 1], frame[0, 0])
+    probe.qpos[:] = data.qpos
+    for dist in np.linspace(0, distance, 1 + math.ceil(distance / 0.025))[1:]:
+        a = k * dist
+        dx, dy = (dist, 0.0) if abs(k) < 1e-6 else (math.sin(a) / k, (1 - math.cos(a)) / k)
+        offset = np.array([dx + L / 2 * (math.cos(a) - 1), dy + L / 2 * math.sin(a)])
+        probe.qpos[:2] = xy + offset @ frame
+        h = (heading + a - math.pi / 2) / 2
+        probe.qpos[3:7] = [math.cos(h), 0, 0, math.sin(h)]
+        mj.mj_forward(model, probe)
+        if contact(probe):
+            return False
+    return True
+
+
+if args.realtime:
+    from realtime_drive import run
+    def contact_pair(g,h):
+        return robot[g] != robot[h] and floor not in (g,h)
+    run(args,model,data,reference,contact,contact_pair,clear_arc,drive,basis,L,KMAX)
+    sys.exit(0)
+
+def request(renderer, history, hint):
+    renderer.update_scene(data, camera=GEMINI)
+    history.append(renderer.render().copy())
+    np.savez(ipc / "new.npz", instruction=hint, frames=history)
+    os.replace(ipc / "new.npz", ipc / "request.npz")
+    history.clear()
+    deadline = time.monotonic() + 600
+    response = ipc / "response.json"
+    while not response.exists():
+        if (out / "close").exists():
+            return None
+        if time.monotonic() > deadline:
+            raise TimeoutError("LightNav inference timeout")
+        time.sleep(0.02)
+    record = json.loads(response.read_text())
+    response.unlink()
+    return record
+
+
+tracker = Tracker(route, reference["yaw_rad"], L, KMAX)
+dashboard.attach_live(out, model)
+dt = model.opt.timestep
+start_time = data.time
+history = []
+physics = []
+writer = None
+state = "tracking"
+headless = args.headless
+supervised = args.route_supervised
+cfg = {}
+last_render = 0.0
+with (
+    mj.Renderer(model, 360, 480, max_geom=10000) as renderer,
+    (out / "rounds.jsonl").open("w", buffering=1) as log,
+    (out / "drive_telemetry.csv").open("w", buffering=1) as telemetry,
+    (out / "contacts.jsonl").open("w") as collisions,
+):
+    for tick in range(3000):
+        while True:
+            if (out / "camera.json").exists():
+                cfg = json.loads((out / "camera.json").read_text())
+            if (out / "close").exists() or not cfg.get("paused"):
                 break
-            if dist>f*1.6+.15:break
-    return (None,None) if best is None else best[1:]
-
-def marks(scene,pts,idx):
-    for i,p in enumerate(pts):
-        g=scene.geoms[scene.ngeom];sz=.035 if i==idx else .021
-        mj.mjv_initGeom(g,mj.mjtGeom.mjGEOM_SPHERE,np.full(3,sz),[*p,.025],np.eye(3).ravel(),
-                        np.array([1,.83,0,1] if i==idx else [.08,1,.22,1],np.float32))
-        scene.ngeom+=1
-
-cam=mj.MjvCamera()
-cam.type=mj.mjtCamera.mjCAMERA_FREE
-n=progress=0; mode='plan'; index=target=None;points=[];history=[];pred=None
-position=lambda:data.body('base_link').xpos[:2].copy()
-last_render=0.; cmd={}; segment=0; source="model"
-with mj.Renderer(model,360,480,max_geom=10000) as renderer,(out/'rounds.jsonl').open('w',buffering=1) as log:
-    def observe():
-        renderer.update_scene(data,camera=GEMINI)
-        return renderer.render().copy()
-    dashboard.attach_live(out,model)
-    telemetry=(out/'drive_telemetry.csv').open('w',buffering=1)
-    collisions=(out/'contacts.jsonl').open('w',buffering=1)
-    writer=None
-    last_state=None
-    def measure(command,span):
-        global writer,last_state
-        row=dashboard.sample_live(data,n,mode,source,index,target,points,command,span)
+            time.sleep(0.05)
+        if (out / "close").exists():
+            state = "closed"
+            break
+        xy = data.qpos[:2].copy()
+        frame = basis(data)
+        now = data.time - start_time
+        desired, target = tracker.aim(xy, frame, now)
+        if tick % 12 == 0 and tracker.stop_time is None:
+            n = tick // 12 + 1
+            goal = route[min(len(route) - 1, tracker.progress + 18)]
+            f, l = frame @ (goal - xy)
+            hint = f"Roll forward along the open floor. Follow the path using a gradual steering arc. The next route point is {f:.2f} m ahead and {abs(l):.2f} m to the {'left' if l > 0 else 'right'}. Steer toward it."
+            record = request(renderer, history, hint)
+            if record is None:
+                state = "closed"
+                break
+            pred = np.asarray(record["waypoints"])
+            index, model_k = choose_prediction(pred, desired, KMAX, L)
+            points = xy + pred[:, :2] @ frame
+            if record["stop"]:
+                if not supervised:
+                    state = "model STOP"
+                index = None
+            if index is not None and not clear_arc(xy, frame, model_k, 0.20):
+                index = None
+            source = "model + route" if index is not None else "route recovery"
+            if record["stop"]:
+                source = "route after STOP" if supervised else "model STOP"
+            if state == "tracking" and not clear_arc(xy, frame, desired, 0.20):
+                state = "blocked"
+            if index is not None:
+                target = points[index]
+            record.update(
+                round=n,
+                start_xy=xy.tolist(),
+                hint=hint,
+                progress=tracker.progress,
+                selected=None if index is None else index + 1,
+                world_xy=points.tolist(),
+                target_source=source,
+                target_xy=target.tolist(),
+                state=state,
+            )
+            log.write(json.dumps(record) + "\n")
+            if state != "tracking":
+                break
+        elif tick % 2 == 0 and tracker.stop_time is None:
+            renderer.update_scene(data, camera=GEMINI)
+            history.append(renderer.render().copy())
+        if index is not None and tracker.stop_time is None:
+            desired += 0.4 * np.clip(model_k - desired, -0.2, 0.2)
+            target = points[index]
         if writer is None:
-            writer=csv.DictWriter(telemetry,fieldnames=row);writer.writeheader()
-        writer.writerow(row)
-        last_state=(mode,n)
-    def advance(steps,command):
-        global mode
-        for j in range(steps):
-            mj.mj_step(model,data)
+            row = dashboard.sample_live(data, n, state, source, index, target, points, 0.0, 0.0)
+            writer = csv.DictWriter(telemetry, fieldnames=row)
+            writer.writeheader()
+            writer.writerow(row)
+        for j in range(25):
+            k, speed = tracker.command(now + j * dt, dt, desired)
+            drive(data, k, speed)
+            mj.mj_step(model, data)
+            physics.append((data.time - start_time, speed, k, *data.qvel[:2]))
             if contact(data):
                 for c in data.contact:
-                    g,h=c.geom1,c.geom2
-                    if robot[g]==robot[h] or floor in (g,h):continue
-                    if not robot[g]:g,h=h,g
-                    event=dict(t=data.time-.5,round=n,robot_geom=model.geom(g).name,
-                               scene_geom=model.geom(h).name,xyz=c.pos.tolist(),dist_m=float(c.dist))
-                    dashboard.hits.append(event);collisions.write(json.dumps(event)+'\n')
-                mode='obstacle contact'
-                drive(data,0.,0.);measure(0.,(j+1)*model.opt.timestep)
-                log.write(json.dumps(dict(segment=n,state=mode,contact=event))+'\n')
-                return False
-        measure(command,steps*model.opt.timestep)
-        return True
-    rgb=observe()
-    while not (out/'close').exists():
-        if (out/'camera.json').exists():cmd=json.loads((out/'camera.json').read_text())
-        paused=cmd.get('paused',False)
-        xy=position()
-        if not paused:
-            if mode=='plan':
-                progress+=int(np.linalg.norm(route[progress:progress+22]-xy,axis=1).argmin())
-                goal=route[min(len(route)-1,progress+18)]
-                f,l=basis(data)@(goal-xy)
-                hint=f'Roll forward along the open floor. Follow the path using a gradual steering arc. The next route point is {f:.2f} m ahead and {abs(l):.2f} m to the {"left" if l>0 else "right"}. Steer toward it.'
-                n+=1;start=xy.copy();history.append(observe())
-                np.savez(ipc/'new.npz',instruction=hint,frames=history)
-                os.replace(ipc/'new.npz',ipc/'request.npz');history=[];mode='predicting'
-            elif mode=='predicting' and (ipc/'response.json').exists():
-                record=json.loads((ipc/'response.json').read_text());(ipc/'response.json').unlink()
-                pred=np.array(record['waypoints']);assert pred.shape==(10,3) and np.isfinite(pred).all()
-                points=xy+pred[:,:2]@basis(data)
-                index,target=(None,None) if record['stop'] else select(pred,goal,xy,basis(data))
-                source='model'
-                if index is None and not record['stop']:
-                    # A point-turn token has no drivable XY. Realize its yaw as a forward arc.
-                    turn_only=(np.linalg.norm(pred[:,:2],axis=1)<.02)&(np.abs(pred[:,2])>.04)
-                    arcs=np.zeros_like(pred)
-                    for i in np.flatnonzero(turn_only):
-                        angle=np.clip(pred[i,2],-1.15,1.15)
-                        k=math.copysign(KMAX,angle)
-                        arcs[i]=[math.sin(angle)/k+L/2*(math.cos(angle)-1),
-                                 (1-math.cos(angle))/k+L/2*math.sin(angle),angle]
-                    index,target=select(arcs,goal,xy,basis(data))
-                    if index is not None:
-                        source='yaw to Ackermann arc'
-                if index is None and not record['stop']:
-                    # An explicitly labelled route recovery uses the same swept collision test.
-                    ahead=route[progress+1:min(progress+26,len(route))]
-                    if len(ahead):
-                        local=(ahead-xy)@basis(data).T
-                        recover=np.column_stack([local,np.zeros(len(local))])
-                        route_index,target=select(recover,goal,xy,basis(data))
-                        if route_index is not None:
-                            source='route recovery'
-                mode=('model STOP' if record['stop'] else 'no traversable prediction') if target is None else 'tracking'
-                record.update(round=n,start_xy=xy.tolist(),hint=hint,selected=None if index is None else index+1,world_xy=points.tolist(),target_source=source,target_xy=None if target is None else target.tolist(),state=mode)
-                log.write(json.dumps(record)+'\n');segment=0;actual=[xy.tolist()]
-            elif mode=='tracking':
-                f,l=basis(data)@(target-xy)
-                if np.linalg.norm(xy-start)>=.14 or f<.022 or segment>=32:
-                    drive(data,0.,0.);mode='brake'
-                    if not advance(25,0.) or not advance(25,0.):continue
-                    mode='goal reached' if np.linalg.norm(position()-route[-1])<.18 else 'plan'
-                    log.write(json.dumps(dict(segment=n,actual_xy=actual,end_xy=position().tolist()))+'\n')
-                else:
-                    drive(data,np.clip(curvature(f,l),-KMAX,KMAX),.25)
-                    if not advance(25,.25):continue
-                    segment+=1
-                    actual.append(position().tolist())
-                    if segment%2==0:history.append(observe())
-                    if contact(data):drive(data,0.,0.);mode='obstacle contact';log.write(json.dumps(dict(segment=n,state=mode,actual_xy=actual))+'\n')
-        if last_state!=(mode,n):
-            measure(0.,0.)
-        if time.monotonic()-last_render>=.09:
-            cfg=dict(cmd)
-            canvas=dashboard.draw(renderer,len(dashboard.rows)-1,cfg)
-            canvas.save(out/'frame.tmp',format='JPEG',quality=88)
-            os.replace(out/'frame.tmp',out/'frame.jpg')
-            last_render=time.monotonic()
-        time.sleep(.035 if mode=='tracking' else .02)
+                    g, h = c.geom1, c.geom2
+                    if robot[g] == robot[h] or floor in (g, h):
+                        continue
+                    if not robot[g]:
+                        g, h = h, g
+                    event = {
+                        "t": data.time - start_time,
+                        "round": n,
+                        "robot_geom": model.geom(g).name,
+                        "scene_geom": model.geom(h).name,
+                        "xyz": c.pos.tolist(),
+                        "dist_m": float(c.dist),
+                    }
+                    dashboard.hits.append(event)
+                    collisions.write(json.dumps(event) + "\n")
+                state = "obstacle contact"
+                break
+        if state == "tracking" and tracker.stop_time is not None and now - tracker.stop_time >= 2.4:
+            state = (
+                "goal reached"
+                if np.linalg.norm(data.qpos[:2] - route[-1]) < 0.18
+                and np.linalg.norm(data.qvel[:2]) < 0.01
+                else "goal missed"
+            )
+        row = dashboard.sample_live(
+            data, n, state, source, index, target, points, speed, (j + 1) * dt
+        )
+        writer.writerow(row)
+        if not headless and time.monotonic() - last_render >= 0.12:
+            canvas = dashboard.draw(renderer, len(dashboard.rows) - 1, cfg)
+            canvas.save(out / "frame.tmp", format="JPEG", quality=88)
+            os.replace(out / "frame.tmp", out / "frame.jpg")
+            last_render = time.monotonic()
+        if state != "tracking":
+            break
+    else:
+        state = "timeout"
+    drive(data, tracker.k, 0.0)
+    summary = {
+        "route_supervised": supervised,
+        "state": state,
+        "progress": tracker.progress,
+        "time_s": data.time - start_time,
+        "error_m": float(np.linalg.norm(data.qpos[:2] - route[-1])),
+        "contacts": dashboard.hits,
+    }
+    np.save(out / "physics.npy", np.asarray(physics))
+    np.save(out / "drive_poses.npy", np.asarray(dashboard.poses))
+    (out / "scene_contacts.json").write_text(json.dumps(summary, indent=2))
+    print(summary)

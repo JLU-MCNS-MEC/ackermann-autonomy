@@ -12,6 +12,31 @@ BASE=Path(__file__).resolve().parent
 sys.path.insert(0,str(BASE.parent))
 from mujoco_lightnav import basis, curvature, drive, KMAX
 
+def verify_continuous(out, model, data, owner, floor):
+    """Replay recorded setpoints without changing any recorded measurements."""
+    physics = np.load(out/'physics.npy')
+    poses = np.load(out/'drive_poses.npy')
+    if not len(physics) or len(poses) != 1 + (len(physics)+24)//25:
+        raise ValueError('Incomplete continuous run')
+    np.testing.assert_allclose(physics[:,0], np.arange(1,len(physics)+1)*model.opt.timestep,
+                               rtol=0., atol=1e-8)
+    errors = [np.max(np.abs(data.qpos-poses[0]))]
+    velocities = []
+    hits = 0
+    for i, (_,speed,k,vx,vy) in enumerate(physics):
+        drive(data,k,speed)
+        mj.mj_step(model,data)
+        velocities.append(data.qvel[:2].copy())
+        hits += sum(owner[c.geom1] != owner[c.geom2] and floor not in (c.geom1,c.geom2)
+                    for c in data.contact)
+        if (i+1)%25 == 0 or i+1 == len(physics):
+            errors.append(np.max(np.abs(data.qpos-poses[i//25+1])))
+    np.testing.assert_allclose(velocities,physics[:,3:],rtol=0.,atol=1e-8)
+    if max(errors)>1e-8 or hits!=len(json.loads((out/'scene_contacts.json').read_text())['contacts']):
+        raise RuntimeError(f'Replay mismatch: qpos error {max(errors)}, contacts {hits}')
+    print('physics steps',len(physics),'max qpos error',max(errors),'contacts',hits)
+
+
 def reconstruct(out):
     model=mj.MjModel.from_xml_path(str(BASE/'apartment_rover.xml'))
     data=mj.MjData(model)
@@ -23,6 +48,10 @@ def reconstruct(out):
         robot[i]|=robot[model.body_parentid[i]]
     owner=robot[model.geom_bodyid]
     floor=model.geom('floor').id
+    if (out/'physics.npy').exists():
+        return verify_continuous(out,model,data,owner,floor)
+    if any('progress' in json.loads(line) for line in (out/'rounds.jsonl').read_text().splitlines()):
+        raise ValueError('Missing physics.npy for continuous run')
     rounds={}
     poses=[]; metrics=[]; hits=[];errors=[]
     prev_speed=float(np.linalg.norm(data.qvel[:2]))
