@@ -7,7 +7,8 @@ import time
 import numpy as np
 
 import drive_dashboard as dashboard
-from realtime_views import Views, offer
+from lidar_guard import LidarGuard
+from realtime_views import Views, latest, offer
 from tracking import Tracker, choose_prediction, ramp
 
 MAX_AGE = 1.6
@@ -21,6 +22,15 @@ def preview_distance(now, stop_time):
     x = min(1.0, max(0.0, (now - stop_time) / 2))
     remaining = 0.5 * (0.5 - x + 2.5 * x**4 - 3 * x**5 + x**6)
     return min(0.20, remaining + 0.02)
+
+
+def vehicle_hint(length, limit):
+    if not all(np.isfinite(v) and v > 0 for v in (length, limit)):
+        raise ValueError("Expected positive finite wheelbase and curvature limit")
+    return (
+        f" Wheelbase {length:.3f} m. Minimum rear-axle turning radius {1 / limit:.3f} m. "
+        "Drive forward only. Cannot rotate in place. Use a gradual arc to change heading."
+    )
 
 
 def project(pred, origin, axes, xy, frame, age, desired, limit, length):
@@ -55,7 +65,7 @@ def run(
     state = "tracking"
     n = step = 0
     pending = None
-    last_request = -1.0
+    last_request = -args.request_interval_ms
     last_valid = 0.0
     prediction_time = -10.0
     index = model_k = None
@@ -70,8 +80,11 @@ def run(
     epoch = None
     row = None
     stop = False
+    guard = LidarGuard(length) if args.lidar_guard else None
+    halted = None
     with (
-        Views(model, out, args.headless) as views,
+        Views(model, out, args.headless, args.lidar_guard) as views,
+        (out / "guard.csv").open("w", buffering=1) as audit,
         (out / "rounds.jsonl").open("w", buffering=1) as log,
         (out / "drive_telemetry.csv").open("w", buffering=1) as telemetry,
         (out / "contacts.jsonl").open("w") as collisions,
@@ -94,6 +107,9 @@ def run(
             else:
                 offer(views.screen, payload)
 
+        if guard:
+            audit.write("time_s,scan_s,gap_m,limit_mps,command_mps,reason\n")
+            offer(views.rays, (0.0, data.qpos.copy()))
         warmup = time.monotonic()
         while True:
             now = step * dt
@@ -119,7 +135,14 @@ def run(
                 if pending is not None and reply.exists():
                     record = json.loads(reply.read_text())
                     reply.unlink()
-                    sent, origin, axes, hint = pending
+                    sent, origin, axes, hint, dispatched = pending
+                    received = time.monotonic()
+                    if "worker_received" in record and "worker_done" in record:
+                        record["timing_ms"].update(
+                            camera_and_send=(record.pop("worker_received") - dispatched) * 1000,
+                            return_and_poll=(received - record.pop("worker_done")) * 1000,
+                            end_to_end=(received - dispatched) * 1000,
+                        )
                     pending = None
                     age = now - sent
                     n += 1
@@ -142,7 +165,11 @@ def run(
                         index = None
                         if not args.route_supervised:
                             state = "model STOP"
-                    if index is not None and not clear_arc(xy, frame, model_k, 0.20):
+                    if (
+                        guard is None
+                        and index is not None
+                        and not clear_arc(xy, frame, model_k, 0.20)
+                    ):
                         index = None
                     source = "model + route" if index is not None else "route recovery"
                     if stop:
@@ -174,13 +201,16 @@ def run(
                     and braking is None
                 ):
                     hint = None
-                    if pending is None and now - last_request >= 0.59:
+                    if pending is None and step * 2 - last_request >= args.request_interval_ms:
                         goal = route[min(len(route) - 1, tracker.progress + 18)]
                         f, l = frame @ (goal - xy)
                         hint = f"Roll forward along the open floor. Follow the path using a gradual steering arc. The next route point is {f:.2f} m ahead and {abs(l):.2f} m to the {'left' if l > 0 else 'right'}. Steer toward it."
+                    if hint is not None and args.vehicle_hint:
+                        hint += vehicle_hint(length, limit)
+                    dispatched = time.monotonic()
                     if offer(views.frames, (data.qpos.copy(), hint)) and hint is not None:
-                        pending = (now, xy, frame, hint)
-                        last_request = now
+                        pending = (now, xy, frame, hint, dispatched)
+                        last_request = step * 2
                 if epoch is None:
                     if time.monotonic() - warmup > 600:
                         state = "startup timeout"
@@ -200,13 +230,34 @@ def run(
                     desired += 0.4 * (model_k - desired)
                     target = points[index]
                 if step % 50 == 0:
-                    if not clear_arc(xy, frame, desired, preview_distance(now, tracker.stop_time)):
+                    if guard is None and not clear_arc(
+                        xy, frame, desired, preview_distance(now, tracker.stop_time)
+                    ):
                         state = "blocked"
                         break
-                    if not args.headless:
+                    if (not args.headless or guard) and (step or not guard):
                         offer(views.rays, (now, data.qpos.copy()))
+                if guard:
+                    sample = latest(views.returns, None)
+                    if sample is not None:
+                        guard.ingest(*sample)
+                    guard.update(now, xy, frame, tracker.k, desired)
+                    if guard.reason and halted is None:
+                        halted = now
+                    audit.write(
+                        f"{now},{guard.stamp},{guard.gap},{guard.limit},{speed},{guard.reason or ''}\n"
+                    )
             if step % 25 == 0:
-                if braking is not None and now - braking >= 1.0:
+                if halted is not None and now - halted >= 0.4:
+                    state = guard.reason
+                    if (
+                        state == "lidar stop"
+                        and tracker.stop_time is not None
+                        and np.linalg.norm(data.qpos[:2] - route[-1]) < 0.18
+                        and np.linalg.norm(data.qvel[:2]) < 0.01
+                    ):
+                        state = "goal reached"
+                elif braking is not None and now - braking >= 1.0:
                     state = "inference timeout"
                 elif tracker.stop_time is not None and now - tracker.stop_time >= 2.4:
                     state = (
@@ -232,6 +283,8 @@ def run(
                 k, speed = tracker.command(step * dt, dt, desired)
                 if braking is not None:
                     speed *= 1 - ramp((step * dt - braking) / 0.6)
+                if guard:
+                    speed = guard.apply(speed, dt)
                 drive(data, k, speed)
                 mj.mj_step(model, data)
                 step += 1
@@ -265,6 +318,9 @@ def run(
         summary = {
             "state": state,
             "route_supervised": args.route_supervised,
+            "vehicle_hint": args.vehicle_hint,
+            "lidar_guard": args.lidar_guard,
+            "guard_reason": guard.reason if guard else None,
             "progress": tracker.progress,
             "time_s": step * dt,
             "wall_s": elapsed,

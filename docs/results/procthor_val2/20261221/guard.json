@@ -1,0 +1,82 @@
+{
+  "full": {
+    "resolution_mm": 10,
+    "state": "goal reached",
+    "route_supervised": true,
+    "vehicle_hint": true,
+    "lidar_guard": true,
+    "guard_reason": "lidar stop",
+    "progress": 515,
+    "time_s": 103.25,
+    "wall_s": 103.25048140110448,
+    "rounds": 138,
+    "error_m": 0.0269304218778656,
+    "contacts": [],
+    "path_m": 25.215653704695704,
+    "peak_abs_acceleration_50ms": 0.6971604629703901,
+    "peak_abs_acceleration_2ms": 6.8562620039626845,
+    "max_command_step_mps": 0.03471743915435116,
+    "replay": "physics steps 51625 max qpos error 0.0 contacts 0",
+    "inference": {
+      "replies": 137,
+      "frequency_hz": 1.3473642800944137,
+      "median_age_s": 0.7000000000000001,
+      "age_p95_s": 0.7800000000000011,
+      "over_one_second": 0,
+      "sources": {
+        "route recovery": 80,
+        "model + route": 57
+      },
+      "median_generation_ms": 585.8603958040476,
+      "median_ms": {
+        "read": 7.121347356587648,
+        "observe": 46.484638936817646,
+        "predict": 603.5839002579451,
+        "generate": 585.8603958040476,
+        "camera_and_send": 25.662732310593128,
+        "return_and_poll": 9.920600336045027,
+        "end_to_end": 700.2098429948092
+      }
+    }
+  },
+  "fine": {
+    "resolution_mm": 1,
+    "state": "goal reached",
+    "route_supervised": true,
+    "vehicle_hint": true,
+    "lidar_guard": true,
+    "guard_reason": "lidar stop",
+    "progress": 515,
+    "time_s": 103.5,
+    "wall_s": 103.50099270790815,
+    "rounds": 137,
+    "error_m": 0.029165487230933623,
+    "contacts": [],
+    "path_m": 25.19932641141411,
+    "peak_abs_acceleration_50ms": 0.2984726141641364,
+    "peak_abs_acceleration_2ms": 1.277036420467642,
+    "max_command_step_mps": 0.004573722030726535,
+    "replay": "physics steps 51750 max qpos error 0.0 contacts 0",
+    "inference": {
+      "replies": 136,
+      "frequency_hz": 1.338055883510429,
+      "median_age_s": 0.7000000000000028,
+      "age_p95_s": 0.779999999999994,
+      "over_one_second": 0,
+      "sources": {
+        "route recovery": 83,
+        "model + route": 53
+      },
+      "median_generation_ms": 592.1658370643854,
+      "median_ms": {
+        "read": 7.082360563799739,
+        "observe": 49.827255541458726,
+        "predict": 608.8014903943986,
+        "generate": 592.1658370643854,
+        "camera_and_send": 24.891045410186052,
+        "return_and_poll": 10.145258624106646,
+        "end_to_end": 700.2546191215515
+      }
+    }
+  }
+}

@@ -3,11 +3,20 @@ from queue import Queue
 
 import numpy as np
 
-from realtime_drive import MAX_AGE, preview_distance, project
+from realtime_drive import MAX_AGE, preview_distance, project, vehicle_hint
 from realtime_views import latest, offer
 
 
 class RealtimeTests(unittest.TestCase):
+    def test_vehicle_hint(self):
+        hint = vehicle_hint(0.435, 1 / 0.762)
+        self.assertIn("Wheelbase 0.435 m", hint)
+        self.assertIn("turning radius 0.762 m", hint)
+        self.assertIn("Cannot rotate in place", hint)
+        for length, limit in [(0, 1), (0.435, 0), (-1, 1), (1, np.nan), (np.inf, 1)]:
+            with self.assertRaises(ValueError):
+                vehicle_hint(length, limit)
+
     def test_braking_sweep(self):
         self.assertEqual(preview_distance(4.0, None), 0.20)
         self.assertEqual(preview_distance(4.0, 4.0), 0.20)

@@ -19,14 +19,37 @@ from mujoco_lightnav import GEMINI, KMAX, L, basis, drive
 
 parser = argparse.ArgumentParser(description="Run the ProcTHOR Ackermann closed loop.")
 parser.add_argument("output", type=Path)
-parser.add_argument("--realtime",action="store_true",help="Asynchronous sensors and paced physics on Linux")
+parser.add_argument(
+    "--realtime", action="store_true", help="Asynchronous sensors and paced physics on Linux"
+)
 parser.add_argument("--headless", action="store_true", help="Skip dashboard rendering")
 parser.add_argument(
     "--route-supervised",
     action="store_true",
     help="In this static simulation only, let a clear route take over on model STOP",
 )
+parser.add_argument(
+    "--request-interval-ms",
+    type=int,
+    choices=range(100, 1001, 100),
+    default=600,
+    help="Minimum time between inference requests at 10 Hz camera sampling",
+)
+parser.add_argument(
+    "--lidar-guard",
+    action="store_true",
+    help="Use point cloud speed and stop decisions instead of scene arc queries",
+)
+parser.add_argument(
+    "--vehicle-hint",
+    action="store_true",
+    help="Add physical steering constraints to the navigation instruction",
+)
 args = parser.parse_args()
+if (args.lidar_guard or args.vehicle_hint) and not args.realtime:
+    parser.error("Lidar guard and vehicle hints require --realtime")
+if not args.realtime and args.request_interval_ms != 600:
+    parser.error("--request-interval-ms requires --realtime")
 out = args.output
 ipc = out / "ipc"
 reference = json.loads((base / "reference_route.json").read_text())
@@ -70,10 +93,13 @@ def clear_arc(xy, frame, k, distance):
 
 if args.realtime:
     from realtime_drive import run
-    def contact_pair(g,h):
-        return robot[g] != robot[h] and floor not in (g,h)
-    run(args,model,data,reference,contact,contact_pair,clear_arc,drive,basis,L,KMAX)
+
+    def contact_pair(g, h):
+        return robot[g] != robot[h] and floor not in (g, h)
+
+    run(args, model, data, reference, contact, contact_pair, clear_arc, drive, basis, L, KMAX)
     sys.exit(0)
+
 
 def request(renderer, history, hint):
     renderer.update_scene(data, camera=GEMINI)

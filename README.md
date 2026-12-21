@@ -13,7 +13,7 @@
 | 方向 | 已验证的结果 | 尚待验证 | 入口 |
 | --- | --- | --- | --- |
 | 底盘与传感器模型 | 3030 底盘 CAD、MuJoCo 关节模型、Habitat 资产及 23° 传感器支架 | 实车轮胎接触参数、转向端点及车体到 IMU 的变换 | [底盘视图](hardware/chassis-cad/output/chassis_views.png) · [Habitat 资产](hardware/chassis-cad/habitat_export/README.md) |
-| MuJoCo 与 LightNav | 路线监督下通过公寓全程，完成异步推理、点云显示和物理重放 | 降低预测延迟，量化无路线接管时的成功率 | [实验说明](hardware/chassis-cad/procthor_val2/README.md) |
+| MuJoCo 与 LightNav | 路线监督下通过公寓全程，完成异步推理、可选点云限速和物理重放 | 降低预测延迟，量化无路线接管时的成功率 | [实验说明](hardware/chassis-cad/procthor_val2/README.md) |
 | Gazebo 与 Nav2 | 100 m² 场景完成二维建图、保存、AMCL 重定位和人工命名目标导航 | 固定目标回归 21 次成功 20 次，仍需连续稳定性验证 | [建图实验](docs/experiments/indoor_navigation_baseline.md) · [回归记录](docs/experiments/multisensor_m0_m1.md) |
 | 实车底盘 | Jetson 完成接口预检，树莓派 4B 架空台架完成双轮启停、调速和失能 | CAN 稳定性、轮向、舵机标定、负载及急停验收 | [驱动](src/ackermann_hardware/README.md) · [调试台](tools/chassis-panel/README.md) |
 | MID-360S 与 Gemini Pro | 独立工作区完成标定结果复核、FAST-LIO2 与着色模块构建，3 项着色测试通过 | 接入底盘前核对时间基准、外参和 TF 发布权，验证三维闭环精度 | [标定与建图](hardware/livox-gemini/README.md) · [验证范围](hardware/livox-gemini/CHANGELOG.md) |
@@ -24,9 +24,11 @@
 
 1. **视觉输入**　仿真用车身位姿把前方第 18 个路线样点转换成局部方向和距离。LightNav-0.5 接收这条文字提示、Gemini RGB 历史帧和车辆参数。
 2. **轨迹选择**　模型输出 10 个相对航点，每点包含前向位移、左向位移和航向角，间隔 0.1 s。控制器将延迟返回的预测变换到当前车身坐标系，选取与路线曲率相容的前进点。速度由独立的起停曲线生成，巡航指令为 0.25 m/s。
-3. **执行与保护**　后轴跟踪器以 50 Hz 更新目标，MuJoCo 以 500 Hz 推进。仿真直接检查场景碰撞几何。点云供观察，未输入模型或控制器。默认遇到模型停车信号结束运行，显式启用 `--route-supervised` 后才允许已知路线在预检通过时接管。
+3. **执行与保护**　后轴跟踪器以 50 Hz 更新目标，MuJoCo 以 500 Hz 推进。默认用场景碰撞几何预检前进弧。启用 `--lidar-guard` 后，控制器根据模拟点云限速和停车。两种模式都检查实际物理接触，点云均不输入 LightNav。默认遇到模型停车信号结束运行，显式启用 `--route-supervised` 后才允许已知路线在预检通过时接管。
 
-### 一次完整运行的结果
+LightNav 已通过 `embodiment` 接收阿克曼底盘描述。实时模式另可用 `--vehicle-hint` 补充轴距、最小转弯半径和前进限制。固定画面下，追加提示改变了 12 组中的 4 组动作编码，仍有 5 组返回旋转标记。执行前继续检查曲率。[参数说明与验证方法](hardware/chassis-cad/procthor_val2/README.md#vehicle-input)
+
+### 实时基线与推理延迟
 
 记录对应提交 `37d4561` 的实时控制逻辑，场景为 ProcTHOR `val_2`。计时从首次预测返回开始，排除加载与暂停时间。
 
@@ -40,6 +42,8 @@
 | [物理重放](docs/results/procthor_val2/20261221/verification.txt) | 51,900 步，采样关节位置最大误差 0，非地面接触 0 次 |
 
 90 轮中，**11 轮融合模型预测，70 轮使用路线恢复，9 轮在模型报告停车后由路线接管**。采集至接收的延迟中位数已超过约 1 s 的预测时域。显示帧率、图像采样频率和模型返回频率需要分别衡量。仓库中的[第 52 轮停车样例](hardware/chassis-cad/procthor_val2/example/rounds.jsonl)保留用于对照。
+
+随后测试了两组短历史配置。8 帧模式达到 **1.33 Hz**，中位延迟 **0.70 s**。4 帧配合可选加速库达到 **1.73 Hz**，中位延迟 **0.54 s**。排除起步首轮后，两组均无超过 1 s 的回复。短历史会丢失较早的视觉线索，因此保留为可选实验参数。详见[对照数据](docs/results/procthor_val2/20261221/inference.json)与[复现方法](hardware/chassis-cad/procthor_val2/README.md#lightnav-latency)。
 
 ## 选择运行环境
 
@@ -101,6 +105,6 @@ ros2 launch ackermann_simulation nav2_waypoint_nav.launch.py \
 
 ## 下一步
 
-1. 拆分测量图像预处理、推理与传输延迟，统计在预测时域内返回的比例。
-2. 将模拟点云用于局部障碍物与制动距离检查，在独立场景中验证效果。
+1. 在多条路线中分别验证历史长度与推理加速的效果，比较延迟、模型选点比例和终点误差。
+2. 在独立场景中测试点云限速，重点检查低矮障碍物、近距离盲区和动态障碍物。
 3. 利用整段时序航点规划速度与转角，对比纯路线跟踪、路线监督和无路线接管三种模式。

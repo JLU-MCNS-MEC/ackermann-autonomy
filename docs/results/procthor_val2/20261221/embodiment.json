@@ -1,0 +1,592 @@
+{
+  "lightnav_revision": "182f5b0",
+  "task": "vlnce",
+  "backend": "hf",
+  "frames": "Up to 8 RGB frames at 10 Hz re-rendered from the original realtime baseline poses. Each sample resets the agent.",
+  "conditions": {
+    "point": "point_turn",
+    "ack": "Ackermann steering",
+    "hint": "Ackermann steering + vehicle_hint"
+  },
+  "changes": {
+    "point_to_ack": 6,
+    "ack_to_hint": 4
+  },
+  "rot_tokens": {
+    "point": 6,
+    "ack": 6,
+    "hint": 5
+  },
+  "samples": [
+    {
+      "round": 1,
+      "point": {
+        "codes": [
+          5,
+          188,
+          219
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.05142,
+          0.09171,
+          1.29622
+        ]
+      },
+      "ack": {
+        "codes": [
+          5,
+          182,
+          127
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.00497,
+          0.05823,
+          1.44089
+        ]
+      },
+      "hint": {
+        "codes": [
+          5,
+          182,
+          127
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.00497,
+          0.05823,
+          1.44089
+        ]
+      }
+    },
+    {
+      "round": 5,
+      "point": {
+        "codes": [
+          21,
+          95,
+          216
+        ],
+        "first_token": "<pos_43>",
+        "final_pose": [
+          1.23628,
+          0.2301,
+          0.17496
+        ]
+      },
+      "ack": {
+        "codes": [
+          21,
+          69,
+          246
+        ],
+        "first_token": "<pos_43>",
+        "final_pose": [
+          1.21962,
+          0.14379,
+          0.11433
+        ]
+      },
+      "hint": {
+        "codes": [
+          21,
+          69,
+          246
+        ],
+        "first_token": "<pos_43>",
+        "final_pose": [
+          1.21962,
+          0.14379,
+          0.11433
+        ]
+      }
+    },
+    {
+      "round": 19,
+      "point": {
+        "codes": [
+          70,
+          84,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.21174,
+          -0.28555,
+          -1.02845
+        ]
+      },
+      "ack": {
+        "codes": [
+          70,
+          219,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.11789,
+          -0.33614,
+          -1.30622
+        ]
+      },
+      "hint": {
+        "codes": [
+          1,
+          20,
+          73
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.01407,
+          -0.04514,
+          -1.69704
+        ]
+      }
+    },
+    {
+      "round": 23,
+      "point": {
+        "codes": [
+          158,
+          176,
+          102
+        ],
+        "first_token": "<pos_54>",
+        "final_pose": [
+          1.34528,
+          -0.08803,
+          -0.10192
+        ]
+      },
+      "ack": {
+        "codes": [
+          158,
+          176,
+          102
+        ],
+        "first_token": "<pos_54>",
+        "final_pose": [
+          1.34528,
+          -0.08803,
+          -0.10192
+        ]
+      },
+      "hint": {
+        "codes": [
+          158,
+          176,
+          102
+        ],
+        "first_token": "<pos_54>",
+        "final_pose": [
+          1.34528,
+          -0.08803,
+          -0.10192
+        ]
+      }
+    },
+    {
+      "round": 27,
+      "point": {
+        "codes": [
+          216,
+          112,
+          141
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.41807,
+          -0.00983,
+          -0.02968
+        ]
+      },
+      "ack": {
+        "codes": [
+          216,
+          112,
+          141
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.41807,
+          -0.00983,
+          -0.02968
+        ]
+      },
+      "hint": {
+        "codes": [
+          216,
+          112,
+          141
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.41807,
+          -0.00983,
+          -0.02968
+        ]
+      }
+    },
+    {
+      "round": 32,
+      "point": {
+        "codes": [
+          216,
+          112,
+          162
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.39154,
+          0.01624,
+          0.00471
+        ]
+      },
+      "ack": {
+        "codes": [
+          216,
+          112,
+          162
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.39154,
+          0.01624,
+          0.00471
+        ]
+      },
+      "hint": {
+        "codes": [
+          216,
+          112,
+          141
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.41807,
+          -0.00983,
+          -0.02968
+        ]
+      }
+    },
+    {
+      "round": 42,
+      "point": {
+        "codes": [
+          180,
+          59,
+          60
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.51706,
+          -0.00032,
+          -4e-05
+        ]
+      },
+      "ack": {
+        "codes": [
+          180,
+          59,
+          60
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.51706,
+          -0.00032,
+          -4e-05
+        ]
+      },
+      "hint": {
+        "codes": [
+          180,
+          59,
+          60
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.51706,
+          -0.00032,
+          -4e-05
+        ]
+      }
+    },
+    {
+      "round": 50,
+      "point": {
+        "codes": [
+          70,
+          84,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.21174,
+          -0.28555,
+          -1.02845
+        ]
+      },
+      "ack": {
+        "codes": [
+          70,
+          84,
+          90
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.37133,
+          -0.4973,
+          -1.03149
+        ]
+      },
+      "hint": {
+        "codes": [
+          70,
+          84,
+          90
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.37133,
+          -0.4973,
+          -1.03149
+        ]
+      }
+    },
+    {
+      "round": 58,
+      "point": {
+        "codes": [
+          70,
+          84,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.21174,
+          -0.28555,
+          -1.02845
+        ]
+      },
+      "ack": {
+        "codes": [
+          70,
+          84,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.21174,
+          -0.28555,
+          -1.02845
+        ]
+      },
+      "hint": {
+        "codes": [
+          70,
+          219,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.11789,
+          -0.33614,
+          -1.30622
+        ]
+      }
+    },
+    {
+      "round": 63,
+      "point": {
+        "codes": [
+          70,
+          84,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.21174,
+          -0.28555,
+          -1.02845
+        ]
+      },
+      "ack": {
+        "codes": [
+          70,
+          219,
+          87
+        ],
+        "first_token": "<rotr>",
+        "final_pose": [
+          0.11789,
+          -0.33614,
+          -1.30622
+        ]
+      },
+      "hint": {
+        "codes": [
+          216,
+          112,
+          162
+        ],
+        "first_token": "<pos_50>",
+        "final_pose": [
+          1.39154,
+          0.01624,
+          0.00471
+        ]
+      }
+    },
+    {
+      "round": 79,
+      "point": {
+        "codes": [
+          5,
+          238,
+          73
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.10519,
+          0.2732,
+          1.33033
+        ]
+      },
+      "ack": {
+        "codes": [
+          5,
+          238,
+          73
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.10519,
+          0.2732,
+          1.33033
+        ]
+      },
+      "hint": {
+        "codes": [
+          5,
+          238,
+          73
+        ],
+        "first_token": "<rotl>",
+        "final_pose": [
+          0.10519,
+          0.2732,
+          1.33033
+        ]
+      }
+    },
+    {
+      "round": 85,
+      "point": {
+        "codes": [
+          158,
+          137,
+          102
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.11475,
+          -0.06162,
+          -0.08041
+        ]
+      },
+      "ack": {
+        "codes": [
+          158,
+          137,
+          64
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.18146,
+          -0.05233,
+          -0.06095
+        ]
+      },
+      "hint": {
+        "codes": [
+          158,
+          137,
+          64
+        ],
+        "first_token": "<pos_51>",
+        "final_pose": [
+          1.18146,
+          -0.05233,
+          -0.06095
+        ]
+      }
+    }
+  ],
+  "decoder": {
+    "body": {
+      "base_type": "Ackermann steering",
+      "radius_m": 0.35,
+      "height_m": 0.75,
+      "max_lin_vel_mps": 1.52,
+      "max_ang_vel_radps": 3.142
+    },
+    "codes": [
+      155,
+      6,
+      188
+    ],
+    "tests": [
+      {
+        "change": {},
+        "final_pose": [
+          1.2496793270111084,
+          0.048848655074834824,
+          0.0711723119020462
+        ]
+      },
+      {
+        "change": {
+          "max_lin_vel_mps": 1.6
+        },
+        "final_pose": [
+          1.315451979637146,
+          0.051419638097286224,
+          0.0711723119020462
+        ]
+      },
+      {
+        "change": {
+          "max_ang_vel_radps": 3.25
+        },
+        "final_pose": [
+          1.2495944499969482,
+          0.05046574026346207,
+          0.07361871749162674
+        ]
+      },
+      {
+        "change": {
+          "radius_m": 0.4
+        },
+        "final_pose": [
+          1.2496793270111084,
+          0.048848655074834824,
+          0.0711723119020462
+        ]
+      },
+      {
+        "change": {
+          "max_lin_vel_mps": 0.25
+        },
+        "rejected": "embodiment.max_lin_vel_mps=0.25 is outside the training range [1.434, 1.702] (median 1.524) of this action tokenizer"
+      },
+      {
+        "change": {
+          "max_ang_vel_radps": 0.328
+        },
+        "rejected": "embodiment.max_ang_vel_radps=0.328 is outside the training range [2.985, 3.299] (median 3.142) of this action tokenizer"
+      }
+    ]
+  }
+}

@@ -41,11 +41,12 @@ class LidarView:
         xyz = origin + world[keep]*dist[keep,None]
         return (xyz-data.xpos[self.base]) @ data.xmat[self.base].reshape(3,3)
 
-    def panel(self, data):
+    def panel(self, data, pts=None):
         pose = np.r_[data.geom_xpos[self.dome], data.xmat[self.sensor]]
         if self.prev_pose is not None and np.array_equal(pose,self.prev_pose):
             return self.image, self.count
-        pts = self.scan(data)
+        if pts is None:
+            pts = self.scan(data)
         self.prev_pose = pose.copy()
         self.count = len(pts)
         image = Image.new('RGB',(376,167),'#101d26')

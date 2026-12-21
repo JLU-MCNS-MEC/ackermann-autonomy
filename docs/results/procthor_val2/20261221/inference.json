@@ -1,0 +1,108 @@
+{
+  "baseline": {
+    "replies": 89,
+    "frequency_hz": 0.8718652037617555,
+    "median_age_s": 1.1000000000000085,
+    "age_p95_s": 1.1999999999999993,
+    "over_one_second": 82,
+    "sources": {
+      "route recovery": 69,
+      "model + route": 11,
+      "route after STOP": 9
+    },
+    "median_generation_ms": 844.3759488873184,
+    "model_history": "checkpoint",
+    "min_request_ms": 600,
+    "path_m": 25.224297714059514,
+    "max_cross_track_m": 0.060391198137066025,
+    "median_cross_track_m": 0.004469850051451038,
+    "peak_accel_50ms": 0.2483599389854646,
+    "simulation": {
+      "state": "goal reached",
+      "route_supervised": true,
+      "progress": 516,
+      "time_s": 103.8,
+      "wall_s": 103.80285458592698,
+      "rounds": 90,
+      "error_m": 0.010348672789682664,
+      "contacts": []
+    },
+    "replay": "physics steps 51900 max qpos error 0.0 contacts 0"
+  },
+  "recent_8": {
+    "replies": 136,
+    "frequency_hz": 1.3346418056918548,
+    "median_age_s": 0.7000000000000006,
+    "age_p95_s": 0.7799999999999998,
+    "over_one_second": 0,
+    "sources": {
+      "route recovery": 81,
+      "model + route": 55
+    },
+    "median_generation_ms": 589.6695996634662,
+    "median_ms": {
+      "read": 6.163742858916521,
+      "observe": 51.11694848164916,
+      "predict": 606.0168193653226,
+      "generate": 589.6695996634662,
+      "camera_and_send": 24.056846974417567,
+      "return_and_poll": 10.054306359961629,
+      "end_to_end": 700.1518339384347
+    },
+    "model_history": 8,
+    "min_request_ms": 200,
+    "path_m": 25.22106054076184,
+    "max_cross_track_m": 0.0583641579729993,
+    "median_cross_track_m": 0.0053631954947280965,
+    "peak_accel_50ms": 0.24831552074690372,
+    "simulation": {
+      "state": "goal reached",
+      "route_supervised": true,
+      "progress": 516,
+      "time_s": 103.75,
+      "wall_s": 103.75034732790664,
+      "rounds": 137,
+      "error_m": 0.009875450428316711,
+      "contacts": []
+    },
+    "replay": "physics steps 51875 max qpos error 0.0 contacts 0"
+  },
+  "recent_4_optional_fla": {
+    "replies": 176,
+    "frequency_hz": 1.7339901477832513,
+    "median_age_s": 0.5399999999999991,
+    "age_p95_s": 0.6600000000000037,
+    "over_one_second": 0,
+    "sources": {
+      "route recovery": 116,
+      "model + route": 60
+    },
+    "median_generation_ms": 446.35172886773944,
+    "median_ms": {
+      "read": 4.0980970952659845,
+      "observe": 37.421840941533446,
+      "predict": 457.93777774088085,
+      "generate": 446.35172886773944,
+      "camera_and_send": 22.406874923035502,
+      "return_and_poll": 12.38925545476377,
+      "end_to_end": 540.083259344101
+    },
+    "model_history": 4,
+    "min_request_ms": 200,
+    "path_m": 25.21959918662295,
+    "max_cross_track_m": 0.05816081196669134,
+    "median_cross_track_m": 0.005885328335554288,
+    "peak_accel_50ms": 0.25296611033338967,
+    "simulation": {
+      "state": "goal reached",
+      "route_supervised": true,
+      "progress": 516,
+      "time_s": 103.75,
+      "wall_s": 103.75039140693843,
+      "rounds": 177,
+      "error_m": 0.010322734557284139,
+      "contacts": []
+    },
+    "replay": "physics steps 51875 max qpos error 0.0 contacts 0"
+  }
+}
