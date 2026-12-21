@@ -1,0 +1,41 @@
+{
+  "state": "goal reached",
+  "route_supervised": true,
+  "progress": 516,
+  "time_s": 103.8,
+  "wall_s": 103.80285458592698,
+  "rounds": 90,
+  "error_m": 0.010348672789682664,
+  "contacts": [],
+  "realtime_factor": 0.9999724999284618,
+  "render": {
+    "frames": 3114,
+    "rate_hz": 29.992374368463114,
+    "gap_p95_ms": 39.437488093972206,
+    "gap_max_ms": 57.090621907263994
+  },
+  "display-gtk": {
+    "frames": 3114,
+    "rate_hz": 29.993374434783927,
+    "gap_p95_ms": 41.58465797081589,
+    "gap_max_ms": 62.79587605968118
+  },
+  "scans": {
+    "frames": 980,
+    "rate_hz": 9.423020084141251,
+    "gap_p95_ms": 118.86334931477904,
+    "gap_max_ms": 142.99087692052126
+  },
+  "sources": {
+    "route recovery": 70,
+    "model + route": 11,
+    "route after STOP": 9
+  },
+  "model_ms_median": 844.3759488873184,
+  "age_s_median": 1.1000000000000085,
+  "frequency_hz": 0.8718652037617555,
+  "peak_accel_50ms": 0.2483599389854646,
+  "path_m": 25.224297714059514,
+  "final_mps": 0.00032066649603543175,
+  "physics_steps": 51900
+}

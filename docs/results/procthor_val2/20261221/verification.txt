@@ -1,0 +1,1 @@
+physics steps 51900 max qpos error 0.0 contacts 0
