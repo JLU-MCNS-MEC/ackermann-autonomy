@@ -1,0 +1,122 @@
+{
+  "roomsNominal": {
+    "yaml": {
+      "samples": 5385,
+      "steer_clipped": 1507,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004256047674610713,
+      "peak_yaw_rate_error_radps": 0.06814366215405412,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5385,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004237330611428808,
+      "peak_yaw_rate_error_radps": 0.018483974699936984,
+      "watchdog_stopped": true
+    }
+  },
+  "rooms17": {
+    "yaml": {
+      "samples": 5380,
+      "steer_clipped": 1511,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004261528032193984,
+      "peak_yaw_rate_error_radps": 0.06836286374401293,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5380,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004008870714392876,
+      "peak_yaw_rate_error_radps": 0.018813868602540695,
+      "watchdog_stopped": true
+    }
+  },
+  "rooms43": {
+    "yaml": {
+      "samples": 5380,
+      "steer_clipped": 1512,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004142041026328758,
+      "peak_yaw_rate_error_radps": 0.06823917714921554,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5380,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004190281928746459,
+      "peak_yaw_rate_error_radps": 0.01830687401388259,
+      "watchdog_stopped": true
+    }
+  },
+  "wideNominal": {
+    "yaml": {
+      "samples": 5095,
+      "steer_clipped": 3260,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004371662857611252,
+      "peak_yaw_rate_error_radps": 0.06804465081016411,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5095,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004162223347371932,
+      "peak_yaw_rate_error_radps": 0.01875849338140334,
+      "watchdog_stopped": true
+    }
+  },
+  "wide17": {
+    "yaml": {
+      "samples": 5108,
+      "steer_clipped": 3333,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004371662857611252,
+      "peak_yaw_rate_error_radps": 0.0683632467025008,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5108,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004162223347371932,
+      "peak_yaw_rate_error_radps": 0.018549788647958032,
+      "watchdog_stopped": true
+    }
+  },
+  "wide43": {
+    "yaml": {
+      "samples": 5108,
+      "steer_clipped": 3335,
+      "peak_curvature_error": 0.21719483969097708,
+      "peak_rpm": 34,
+      "peak_speed_error_mps": 0.004371662857611252,
+      "peak_yaw_rate_error_radps": 0.06836343451465307,
+      "watchdog_stopped": true
+    },
+    "mjcf_geometry": {
+      "samples": 5108,
+      "steer_clipped": 0,
+      "peak_curvature_error": 4.440892098500626e-16,
+      "peak_rpm": 36,
+      "peak_speed_error_mps": 0.004204602018122783,
+      "peak_yaw_rate_error_radps": 0.018419693556410155,
+      "watchdog_stopped": true
+    }
+  }
+}
