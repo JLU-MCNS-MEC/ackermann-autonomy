@@ -63,6 +63,7 @@ class LidarGuard:
         self.wheelbase = wheelbase
         self.stamp = None
         self.world = np.empty((0, 2))
+        self.cells = {}
         self.reason = None
         self.gap = None
         self.limit = 0.0
@@ -85,8 +86,14 @@ class LidarGuard:
             return
         self.stamp = stamp
         x, y, z = cloud.T
-        keep = (z > 0.035) & (z < 0.75) & (abs(x) < 1.4) & (abs(y) < 1.4)
-        self.world = origin + np.column_stack((y[keep], -x[keep])) @ axes
+        # Keep static returns as they enter the near-field blind zone. A voxel
+        # retains its last actual observation, never a synthetic obstacle centre.
+        keep = (z > 0.055) & (z < 0.75) & (abs(x) < 1.4) & (abs(y) < 1.8)
+        seen = origin + np.column_stack((y[keep], -x[keep])) @ axes
+        self.cells = {key: value for key, value in self.cells.items() if stamp - value[0] <= 7.0}
+        for key, point in zip(np.floor(seen / 0.015).astype(int), seen, strict=True):
+            self.cells[tuple(key)] = (stamp, point)
+        self.world = np.array([v[1] for v in self.cells.values()]).reshape(-1, 2)
 
     def update(self, now, xy, frame, current, desired):
         if self.reason:
@@ -97,6 +104,7 @@ class LidarGuard:
             self.limit = 0.0
             return
         pts = (self.world - xy) @ frame.T
+        pts = pts[(pts[:, 0] >= -0.6) & (pts[:, 0] < 1.15) & (abs(pts[:, 1]) < 0.95)]
         self.gap = min(swept_gap(pts, k, self.wheelbase) for k in (current, desired))
         self.limit = speed_limit(self.gap)
         if self.limit == 0.0:

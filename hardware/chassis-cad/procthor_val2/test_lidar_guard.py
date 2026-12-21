@@ -44,6 +44,16 @@ class GuardTests(unittest.TestCase):
         guard.update(1.32, np.zeros(2), np.eye(2), 0.0, 0.0)
         self.assertEqual(guard.apply(0.25, 0.002), 0.0)
 
+    def test_disappearing_obstacle(self):
+        guard = LidarGuard(L)
+        guard.ingest(0, np.zeros(2), np.eye(2), np.array([[0, 1.4, 0.075]]))
+        guard.ingest(0.1, np.zeros(2), np.eye(2), np.array([[0, 4.0, 1.0]]))
+        guard.update(0.1, np.array([0.9, 0]), np.eye(2), 0.0, 0.0)
+        self.assertAlmostEqual(guard.gap, 0.19)
+        self.assertLess(guard.limit, 0.25)
+        guard.ingest(7.1, np.zeros(2), np.eye(2), np.array([[0, 4.0, 1.0]]))
+        self.assertEqual(len(guard.world), 0)
+
     def test_invalid(self):
         for points in [np.zeros((0, 3)), np.zeros((2, 2)), np.full((3, 3), np.nan)]:
             guard = LidarGuard(L)

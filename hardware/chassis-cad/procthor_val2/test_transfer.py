@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from horizon import fit_arc
+from horizon import CornerSpeed, fit_arc
 from scan_localization import Localizer, axes, features
 
 
@@ -20,6 +20,26 @@ class ArcTests(unittest.TestCase):
         self.assertAlmostEqual(k, 1.0, delta=0.04)
         self.assertLess(error, 0.02)
         self.assertIsNone(self.fit(pos, k=-1.0)[0])
+
+    def test_retimed(self):
+        pred = np.zeros((10, 3))
+        pred[:, 0] = np.arange(1, 11) * 0.12
+        result = fit_arc(
+            pred, np.zeros(2), np.eye(2), np.array([0.3, 0]), np.eye(2), 1.2, 0.0, 1.31, 0.435
+        )
+        self.assertIsNotNone(result[0])
+        self.assertAlmostEqual(result[1], 0)
+        self.assertIsNone(self.fit(pred, age=1.61)[0])
+
+    def test_corner(self):
+        speed = CornerSpeed()
+        self.assertAlmostEqual(speed.update(0, 0.02), 0.25)
+        for _ in range(200):
+            speed.update(-1.31, 0.02)
+        self.assertAlmostEqual(speed.cap, np.sqrt(0.06 / 1.31), places=6)
+        for k, dt in [(np.nan, 0.02), (1.0, 0.0), (0.0, 0.11)]:
+            with self.assertRaises(ValueError):
+                speed.update(k, dt)
 
     def test_unusable(self):
         pred = np.zeros((10, 3))

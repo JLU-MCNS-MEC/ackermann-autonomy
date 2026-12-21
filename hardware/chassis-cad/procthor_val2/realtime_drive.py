@@ -8,7 +8,7 @@ from collections import deque
 import numpy as np
 
 import drive_dashboard as dashboard
-from horizon import fit_arc
+from horizon import CornerSpeed, fit_arc
 from lidar_guard import LidarGuard
 from realtime_views import Views, latest, offer
 from scan_localization import Localizer
@@ -110,6 +110,7 @@ def run(
             W,
         )
     fit = None
+    corner = CornerSpeed()
 
     with (
         Views(model, out, args.headless, args.lidar_guard) as views,
@@ -357,11 +358,16 @@ def run(
                 display()
             for j in range(5):
                 k, speed = tracker.command(step * dt, dt, desired)
+                if args.horizon:
+                    speed = min(speed, corner.update(k, dt))
                 if braking is not None:
                     speed *= 1 - ramp((step * dt - braking) / 0.6)
                 if guard:
                     speed = guard.apply(speed, dt)
-                delay.append((k, speed))
+                # Stress profile holds the actuator setpoint between 50 Hz updates.
+                if not stress or step % 10 == 0:
+                    held = (k, speed)
+                delay.append(held)
                 applied_k, applied_v = delay.popleft()
                 drive(data, applied_k, applied_v)
                 mj.mj_step(model, data)

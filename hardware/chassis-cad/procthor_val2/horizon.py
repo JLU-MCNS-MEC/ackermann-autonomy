@@ -7,13 +7,16 @@ def fit_arc(pred, origin, initial, xy, frame, age, desired, limit, length):
     """Return display index, fitted curvature and diagnostic loss in metres."""
     if pred.shape != (10, 3) or not np.isfinite(pred).all() or min(limit, length) <= 0:
         raise ValueError("Expected ten finite poses and positive geometry")
-    if not 0 <= age < 1.0:
+    if not 0 <= age <= 1.6:
         return None, None, None
     pos = (origin + pred[:, :2] @ initial - xy) @ frame.T
     yaw = pred[:, 2] + np.arctan2(initial[0] @ frame[1], initial[0] @ frame[0])
     rear = pos + length / 2 * np.column_stack((1 - np.cos(yaw), -np.sin(yaw)))
-    # Discard elapsed samples and reject pivot turns or reversed motion.
-    remaining = np.arange(1, 11) * 0.1 - age
+    # Respect each original 100 ms interval, extending it where the reference
+    # moves farther than the rover can travel. Passed points are also culled spatially.
+    path = np.vstack((np.zeros(2), pred[:, :2]))
+    ds = np.linalg.norm(np.diff(path, axis=0), axis=1)
+    remaining = np.cumsum(np.maximum(0.1, ds / 0.25)) - age
     mask = (remaining > 1e-6) & (pos[:, 0] > 0.06) & (rear[:, 0] > 0.06) & (abs(yaw) < 1.35)
     if mask.sum() < 2 or np.max(pos[mask, 0]) < 0.16:
         return None, None, None
@@ -26,7 +29,7 @@ def fit_arc(pred, origin, initial, xy, frame, age, desired, limit, length):
     k = np.linspace(max(-limit, prior - 0.19), min(limit, prior + 0.19), 41)[:, None]
     turn = 2 * np.arcsin(np.clip(k * chord / 2, -1, 1))
     error = (y - k * chord**2 / 2) ** 2 + (0.14 * (yaw[mask] - turn)) ** 2
-    weights = np.exp(-remaining[mask] / 0.55)
+    weights = np.exp(-(remaining[mask] - remaining[mask].min()) / 1.4)
     loss = np.average(error, axis=1, weights=weights) + 0.025 * (k[:, 0] - prior) ** 2
     best = np.argmin(loss)
     rms = float(np.sqrt(loss[best]))
@@ -34,3 +37,17 @@ def fit_arc(pred, origin, initial, xy, frame, age, desired, limit, length):
         return None, None, rms
     display = int(np.flatnonzero(mask)[np.argmin(abs(chord - 0.35))])
     return display, float(k[best, 0]), rms
+
+
+class CornerSpeed:
+    """Smooth the curvature-based cruise cap independently of the stop envelope."""
+
+    def __init__(self):
+        self.cap = 0.25
+
+    def update(self, k, dt):
+        if not np.isfinite(k) or not 0 < dt <= 0.1:
+            raise ValueError("Expected finite curvature and a positive controller interval")
+        target = min(0.25, np.sqrt(0.06 / max(abs(k), 1e-6)))
+        self.cap += (target - self.cap) * dt / 0.28
+        return self.cap

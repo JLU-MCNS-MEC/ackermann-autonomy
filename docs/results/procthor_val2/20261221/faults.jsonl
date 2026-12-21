@@ -1,0 +1,3 @@
+{"fault": "map", "state": "scan timeout", "end_s": 2.65, "peak_command_mps": 0.2307863447351959, "final_mps": 1.8625000065318585e-05, "contacts": []}
+{"fault": "scan", "state": "scan timeout", "end_s": 2.65, "peak_command_mps": 0.230591850594658, "final_mps": 0.0001295650002969968, "contacts": []}
+{"fault": "inference", "state": "inference timeout", "end_s": 5.3500000000000005, "peak_command_mps": 0.24998690842622456, "final_mps": 7.286181705003858e-05, "contacts": []}
