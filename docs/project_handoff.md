@@ -1,6 +1,68 @@
 # 工程状态与会话交接
 
-更新时间：2026-12-21。
+更新时间：2026-12-22。
+
+## 仿真与机械模型同步（2026-12-22）
+
+导航回归 34 项、支撑和净空测试 4 项通过。8 个 MuJoCo XML 分别加载并运行 100 步，位置均为有限值。本次未重跑长程任务。默认导航模型保持不变，S4 通过 [独立模型](../hardware/chassis-cad/mujoco/ackermann_s4.xml) 预览，上装网格仅供可视化，未验证实物刚度和振动。下料前仍需核实前撑安装跨距和角件定位耳。
+
+## S4 买家自行攻 M3（2026-12-22）
+
+保留原打印件和左右角码，S7 反装试验停用。采购以 [建恩询价单（自行攻 M3）](../hardware/chassis-cad/output/S4_self_M3.pdf) 为准，运行 `gjs order_s4_jianen.js --self-tap-m3` 生成。商家留 4 个 Ø2.5 通孔，买家攻 M3 × 0.5 通丝。2 个 M6 × 1.0 通丝仍由商家加工。S3-T 只表示攻丝完成后的状态。
+
+## S4 顶板螺母空间复核（2026-12-22）
+
+[检查示意](../hardware/chassis-cad/output/S4_nut_check.png)。按模型 3030L 角码，Y=26 两孔中心落在角码边缘，M3 螺杆及螺母均干涉。Y=61 两孔中心到角码边缘 7 mm，外径 10 mm 套筒尚余 2 mm。历史方案见 S3-T 全攻丝图和 [旧版建恩询价单](../hardware/chassis-cad/output/S4_jianen.pdf)。实物角码型号及尺寸仍需核实。
+
+## 当前选用 S4 等长三斜撑（2026-12-21）
+
+用户指定取消纵向连接梁，三根斜撑均为 150 mm，前端直连前横梁。保留 260 mm 单柱和 S3-T 全攻丝铝板。旧版 [S4 询价清单](../hardware/chassis-cad/output/S4_order.pdf)，直角码 4 套，斜边角件 6 套。运行 `python view_s4.py` 预览。前撑下料前请确认 [145 mm 安装跨距](../hardware/chassis-cad/output/S4_measure.png) 和底面定位耳。S5 和 S6 仅作备选。
+
+## 备选 S5 铝板方案（2026-12-21）
+
+用户选回 S5。采购使用 [S5 清单](../hardware/chassis-cad/output/S5_order.pdf) 和 [S3-T 全攻丝图](../hardware/chassis-cad/output/S3_T_tapped.pdf)。保留 130 mm 纵梁、100 mm 前撑及两根 150 mm 侧撑。柱长 260 mm，顶板 130 × 110 × 5 mm，四孔攻 M3、两孔攻 M6，均不沉头。运行 `python view_s4.py --s5` 查看。S6 留作备选，不合并采购。角件孔距、角码壁厚和车架净距仍待实测。
+
+## S6 免顶板与 S5 纵梁（2026-12-21）
+
+[S6 六视图](../hardware/chassis-cad/output/S6_details.png) · [询价单](../hardware/chassis-cad/output/S6_order.pdf) · [装配说明](../hardware/chassis-cad/output/S6_assembly.md)。在 `hardware/chassis-cad` 执行 `python build_s6.py`、`python view_s4.py --s6`（加 `--save` 出图）、`gjs order_s6.js`。替换为 s5 可重建保留顶板的版本。源模型依赖 S1_fit.step、assets/s3/90.step 和打印件原位几何，不覆盖默认导航模型。
+
+两版均在上框 Y=90..220 加 130 mm 纵梁，4 只角码装两侧，前撑 100，左右各 150。按 E=27.53 的简模，前撑下孔距梁后端 109.64 mm，螺母前余量 12.36 mm，角件外轮廓余量 11.91 mm。S6 取消定制铝板，205 立柱 + 160 横梁 + 两根 80 托条，原打印件 70 × 35 孔组配 M3×10 和槽螺母。托条两个角码侧面须无耳。S5 仍用 260 立柱和 S3-T 顶板，清单互斥。
+
+已验证实体干涉、两版 STEP 回读（74 / 90 件）、MuJoCo 视图及 `python -m unittest test_s5_clearance` 三项测试。待商家确认实物角件尺寸、槽螺母和型材截面，实装检查走线、电脑开合和动态振动。渲染隐藏电脑，未更新惯量。
+
+## S4 建恩斜边角件反算（2026-12-21）
+
+[试装六视图](../hardware/chassis-cad/output/S4_details.png) · [商家测量示意](../hardware/chassis-cad/output/S4_measure.png)。运行 `python build_s4.py`、`python view_s4.py --save` 和 `python dimension_s4.py`，交互预览去掉 --save。建恩 30 × 30 × 33 角件按简化截面、去耳、中心孔、假设壁厚和 4 mm 趾部建模。采用商家 M8×16、M6×12，顶板用 S3-T 全攻丝方案，柱脚和柱顶仍用 3030L。未覆盖原模型。回读有效 53 件，名义试装通过干涉检查。
+
+两根横梁中心距 160，扣立柱半宽后为 145 mm。同款同向端面接槽、孔居中时，E 为槽侧 M6 孔口中心至 M8 端面贴合面的垂距。前撑长 = 145√2 − 2E。模型按 150 反推 E = 27.53048，非商家实测值。侧撑可横向调节。前撑需确认 E 或实装 145 mm 跨距后再下料，孔隙、定位耳及实物公差未验证。
+
+## S3 市售斜边连接块（2026-12-21）
+
+[六视图](../hardware/chassis-cad/output/S3_details.png) · [净用量](../hardware/chassis-cad/output/S3_bom.csv) · [选型和试装](../hardware/chassis-cad/output/S3_notes.md)。在 `hardware/chassis-cad` 下执行 `python build_s3.py` 和 `python view_s3.py --save`，交互查看时去掉 `--save`。读取 S1_fit.step 和 assets/s3 下两份厂商 STEP。只复用原立柱和 S1 顶板，三根斜撑均改为 150 mm 平切、端面攻 M8。6 块 3030-45、4 块 3030L，无前脚垫板。模型通过几何交叠检查，回读的上装 STEP 有效，共 53 件，与清单一致。桌面窗口已验证。定位耳去除条件、前横梁支承范围、简化螺母、型材中心孔和工具行程需要用实物验证，未进行振动与强度验证。未改导航默认模型。
+
+## S2 单立柱上装连接件（2026-12-21）
+
+[六视图](../hardware/chassis-cad/output/S2_details.png) · [采购清单](../hardware/chassis-cad/output/S2_bom.csv) · [上装 STEP](../hardware/chassis-cad/output/S2_support.step)。在 `hardware/chassis-cad` 下运行 `python build_s2.py`，输入为 S1_fit.step。运行 `python view_s2.py` 查看或加 `--save` 导出。保留 S1 顶板、型材和传感器位置。S2 前脚改用 90 × 50 × 5 垫板和两件镜像偏孔角码。侧撑上下端及前撑上端共 5 件 45° 角码，柱脚、柱顶各两件 90° 角码。采购清单为净用量。对新增件逐对及与底盘、支架做实体交叠检查，无正体积干涉，回读支架 STEP 有效且共 67 件，与 CSV 一致。
+
+先将 20 个滑块螺母分配到立柱 7、三根斜撑 7、底盘前中横梁 4、最前横梁 2。槽端封闭时先拆端部连接。预装柱脚、斜撑、前垫板，校正后锁紧，装顶板，最后装传感器。核实槽截面、角码圆角和短柄扳手空间。螺纹简化，未验证强度、工具行程、振动和实物装配。
+
+## S1 单立柱三斜撑试装方案（2026-12-21）
+
+[对比图](../hardware/chassis-cad/output/S1_view.png) · [下料表](../hardware/chassis-cad/output/S1_cut.csv) · [单立柱孔位](../hardware/chassis-cad/output/S1_drill.pdf)。在 `hardware/chassis-cad` 执行 `python build_single.py` 重建 STEP、DXF、下料表和独立 XML，再执行 `python view_front_brace.py --single` 查看，加 `--save` 保存对比图。保留原模型。复用 U03 前横梁，取消重复的 M00 和顶部 M02。单柱中心 Y = 75 mm，顶板中心 Y = 90 mm，传感器安装姿态不变。全用 3030，柱长 260，左右撑长边各 227.99，前撑长边 235.06，前脚垫板厚 5，单位 mm。B 孔改为 (35,40)、(95,40)，不能沿用下方双柱图。
+
+新件内部交叠检查、STEP 回读、DXF 审计和 MuJoCo 对比显示已通过。S1 为几何试装，XML 使用原车惯量，未模拟柔性。斜撑及柱脚紧固件未建模，需复核连接、笔记本开合、角码实物及振动后定版。
+
+## P01 传感器顶板试装孔位（2026-12-21）
+
+[孔位图](../hardware/chassis-cad/output/P01_drill.pdf) · [DXF](../hardware/chassis-cad/output/P01_plate.dxf) · [试装 STEP](../hardware/chassis-cad/output/P01_fit.step)。在 `hardware/chassis-cad` 下用 CadQuery、ezdxf 和 Matplotlib 执行 `python build_sensor_plate.py`，读取 `output/upgrade_kit_option1.step`，独立导出试装件，保留原总成。
+
+顶板 130 × 110 × 5 mm，俯视以左后角为原点，向右为 X，朝相机为 Y。支架居中，选底面 8 孔中的外侧两排，X = 30、100，Y = 26、61。板上钻 Ø2.5 后攻 M3 × 0.5，STEP 仅含底孔。M02 顶槽上方 (51,55)、(79,55) 钻 Ø6.6，正面 90° 沉头大径暂取 Ø13.5。已检查模型中孔位、工具直杆空间和槽口对齐，回读 DXF 无审计错误，STEP 体积符合计算。加工前用实际螺钉试沉，核实槽中连接件、T 形螺母空间、线束和支架底部突出量。未开穿线孔，未实物试装。
+
+## 传感器立柱中央前斜撑预览（2026-12-21）
+
+[原车与改装对比](../hardware/chassis-cad/output/front_brace.png) · [新增件 STEP](../hardware/chassis-cad/output/front_brace.step)。在 `hardware/chassis-cad` 下运行 `python view_front_brace.py`，用 MuJoCo、NumPy、Pillow 和 Tk 交互预览。加 `--save` 输出对比图。重建模型用 CadQuery 2.8.0 执行 `python build_front_brace.py`，未覆盖默认车辆。新增件使用车体坐标，单位 mm。上支座跨接 X = ±45 的两立柱，销轴中心 (0,131,491)，下支座贴合前横梁顶面，销轴中心 (0,235,326)。单根 30 × 20 × 2 矩形管，孔距 195.04，管长 221.04，端部 R4。紧固件仅示意。
+
+`python -m unittest test_front_brace` 通过，新增件顶点处于相机与雷达视场下方，前缘未超出框架。预览版 `mujoco/ackermann_front_brace.xml` 仅新增无质量、无碰撞的可视网格。未验证刚度、振动或真实安装可行性，需核实连接板与型材槽、紧固和销轴间隙再出加工图。
 
 ## 低速迁移附加回归（2026-12-21）
 

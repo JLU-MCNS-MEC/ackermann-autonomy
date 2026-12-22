@@ -1,0 +1,163 @@
+<mujoco model="ackermann_3030_rover_v5_real_bracket">
+  <compiler angle="radian" meshdir="meshes" autolimits="true" />
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" />
+  <visual>
+    <headlight diffuse="0.78 0.78 0.78" ambient="0.35 0.35 0.35" specular="0.35 0.35 0.35" />
+    <rgba haze="0.12 0.16 0.22 1" />
+    <global azimuth="132" elevation="-20" offwidth="1280" offheight="720" />
+    <quality shadowsize="4096" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.92 0.94 0.97" rgb2="0.72 0.76 0.82" width="512" height="512" />
+    <texture name="grid_tex" type="2d" builtin="checker" rgb1="0.93 0.94 0.96" rgb2="0.86 0.88 0.91" width="512" height="512" mark="edge" markrgb="0.70 0.74 0.80" />
+    <material name="floor_mat" texture="grid_tex" texrepeat="12 12" texuniform="true" reflectance="0.10" />
+    <material name="alu_mat" rgba="0.83 0.86 0.90 1" specular="0.88" shininess="0.68" reflectance="0.22" />
+    <material name="mast_mat" rgba="0.80 0.84 0.89 1" specular="0.88" shininess="0.68" reflectance="0.22" />
+    <material name="plate_alu" rgba="0.74 0.77 0.81 1" specular="0.80" shininess="0.55" reflectance="0.18" />
+    <material name="bracket_3dp" rgba="0.74 0.76 0.79 1" specular="0.35" shininess="0.30" />
+    <material name="acrylic_mat" rgba="0.68 0.86 0.98 0.45" specular="0.9" shininess="0.8" />
+    <material name="laptop_body" rgba="0.14 0.15 0.17 1" specular="0.45" shininess="0.38" />
+    <material name="laptop_kb" rgba="0.09 0.10 0.12 1" specular="0.2" shininess="0.2" />
+    <material name="screen_display" rgba="0.10 0.24 0.42 1" specular="0.85" shininess="0.75" />
+    <material name="lidar_silver" rgba="0.72 0.75 0.79 1" specular="0.88" shininess="0.68" />
+    <material name="lidar_dome_blue" rgba="0.06 0.22 0.48 0.92" specular="0.98" shininess="0.95" />
+    <material name="fov_mat" rgba="0.0 0.80 0.95 0.13" />
+    <material name="gemini_mat" rgba="0.12 0.13 0.15 1" specular="0.5" shininess="0.45" />
+    <material name="gemini_lens" rgba="0.05 0.06 0.08 1" specular="0.95" shininess="0.9" />
+    <material name="rpi_pcb" rgba="0.12 0.56 0.24 1" specular="0.4" shininess="0.4" />
+    <material name="shock_red" rgba="0.88 0.13 0.13 1" specular="0.55" shininess="0.55" />
+    <material name="estop_yellow" rgba="0.96 0.78 0.10 1" specular="0.4" shininess="0.4" />
+    <material name="arm_steel" rgba="0.62 0.65 0.69 1" specular="0.75" shininess="0.55" />
+    <material name="tire_mat" rgba="0.12 0.13 0.15 1" specular="0.1" shininess="0.1" />
+    <material name="hub_mat" rgba="0.26 0.28 0.31 1" specular="0.6" shininess="0.5" />
+    <material name="bat_blue" rgba="0.12 0.44 0.88 1" specular="0.3" shininess="0.3" />
+    <material name="ctrl_black" rgba="0.12 0.13 0.15 1" specular="0.3" shininess="0.3" />
+    <mesh name="chassis_mesh" file="chassis_frame.stl" scale="0.001 0.001 0.001" />
+    <mesh name="mast_mesh" file="sensor_mast.stl" scale="0.001 0.001 0.001" />
+    <mesh name="bracket_mesh" file="sensor_bracket.stl" scale="0.001 0.001 0.001" />
+    <mesh name="front_stay" file="front_stay.stl" scale="0.001 0.001 0.001" />
+    <mesh name="front_clevis" file="front_clevis.stl" scale="0.001 0.001 0.001" />
+    <mesh name="front_pins" file="front_pins.stl" scale="0.001 0.001 0.001" />
+  </asset>
+  <worldbody>
+    <light pos="1.8 -1.6 3.4" dir="-0.45 0.4 -1" diffuse="0.95 0.95 0.95" specular="0.45 0.45 0.45" castshadow="true" />
+    <light pos="-1.8 1.8 2.6" dir="0.5 -0.5 -0.8" diffuse="0.50 0.55 0.62" castshadow="false" />
+    <geom name="floor" type="plane" size="15 15 0.1" material="floor_mat" friction="1.1 0.01 0.001" />
+    <geom name="cone_front_1" type="cylinder" pos="0.35 1.80 0.20" size="0.08 0.20" rgba="0.95 0.45 0.10 1" />
+    <geom name="cone_front_2" type="cylinder" pos="-0.45 2.40 0.25" size="0.09 0.25" rgba="0.15 0.70 0.45 1" />
+    <geom name="box_side" type="box" pos="1.10 0.90 0.30" size="0.18 0.18 0.30" rgba="0.25 0.50 0.85 1" />
+    <body name="base_link" pos="0 0 0.012">
+      <freejoint name="root" />
+      <inertial pos="0 -0.02 0.23" mass="7.6" diaginertia="0.22 0.28 0.32" />
+      <camera name="ref_front_34" mode="trackcom" pos="0.76 0.90 0.54" xyaxes="-0.77 0.64 0 -0.20 -0.25 0.95" />
+      <camera name="ref_rear_34" mode="trackcom" pos="-0.74 -0.92 0.58" xyaxes="0.77 -0.64 0 0.20 0.25 0.95" />
+      <geom name="chassis_visual" type="mesh" mesh="chassis_mesh" material="alu_mat" contype="0" conaffinity="0" />
+      <geom name="chassis_upper_col" type="box" pos="0 0 0.285" size="0.21 0.25 0.015" rgba="0 0 0 0" contype="1" conaffinity="1" />
+      <geom name="chassis_lower_col" type="box" pos="0 0 0.100" size="0.09 0.25 0.015" rgba="0 0 0 0" contype="1" conaffinity="1" />
+      <geom name="lower_plate_mid" type="box" pos="0 0 0.118" size="0.185 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0" />
+      <geom name="lower_plate_front" type="box" pos="0 0.155 0.118" size="0.075 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0" />
+      <geom name="lower_plate_rear" type="box" pos="0 -0.155 0.118" size="0.075 0.075 0.003" material="acrylic_mat" contype="0" conaffinity="0" />
+      <geom name="battery_lower_rear" type="box" pos="0 -0.145 0.152" size="0.068 0.082 0.032" material="bat_blue" mass="1.5" contype="0" conaffinity="0" />
+      <geom name="controller_lower_front" type="box" pos="0 0.150 0.155" size="0.058 0.068 0.034" material="ctrl_black" mass="0.6" contype="0" conaffinity="0" />
+      <body name="raspberry_pi_ros" pos="-0.212 -0.075 0.245">
+        <geom name="rpi_case" type="box" pos="0 0 0" size="0.016 0.044 0.030" material="alu_mat" mass="0.12" contype="0" conaffinity="0" />
+        <geom name="rpi_board" type="box" pos="-0.017 0 0" size="0.002 0.040 0.026" material="rpi_pcb" contype="0" conaffinity="0" />
+      </body>
+      <geom name="mast_visual" type="mesh" mesh="mast_mesh" material="mast_mat" contype="0" conaffinity="0" />
+      <geom name="laptop_deck_plate" type="box" pos="0 -0.115 0.3020" size="0.205 0.135 0.002" material="plate_alu" contype="0" conaffinity="0" />
+      <body name="legion_16in" pos="0 -0.115 0.3040">
+        <geom name="legion_base" type="box" pos="0 0 0.011" size="0.180 0.131 0.011" material="laptop_body" mass="1.7" contype="0" conaffinity="0" />
+        <geom name="legion_keyboard" type="box" pos="0 -0.010 0.0225" size="0.165 0.065 0.001" material="laptop_kb" contype="0" conaffinity="0" />
+        <body name="legion_lid" pos="0 0.105 0.022" euler="-0.20 0 0">
+          <geom name="legion_lid_back" type="box" pos="0 0 0.116" size="0.178 0.004 0.116" material="laptop_body" mass="0.65" contype="0" conaffinity="0" />
+          <geom name="legion_display_rear" type="box" pos="0 -0.0045 0.116" size="0.170 0.001 0.106" material="screen_display" contype="0" conaffinity="0" />
+        </body>
+      </body>
+      <geom name="estop_box" type="box" pos="-0.214 -0.195 0.285" size="0.014 0.022 0.022" material="estop_yellow" contype="0" conaffinity="0" />
+      <geom name="estop_btn" type="cylinder" quat="0.7071 0 0.7071 0" pos="-0.232 -0.195 0.285" size="0.015 0.008" material="shock_red" contype="0" conaffinity="0" />
+      <geom name="mast_top_plate" type="box" pos="0 0.0900 0.5625" size="0.065 0.055 0.0025" material="plate_alu" contype="0" conaffinity="0" />
+      <body name="integrated_sensor_rig" pos="0 0.0900 0.5650">
+        <geom name="real_bracket_mesh" type="mesh" mesh="bracket_mesh" material="bracket_3dp" mass="0.11" contype="0" conaffinity="0" />
+        <body name="orbbec_gemini_pro" pos="0 0.0333 0.0185">
+          <geom name="gemini_body" type="box" pos="0 0 0" size="0.0445 0.0125 0.0125" material="gemini_mat" mass="0.12" contype="0" conaffinity="0" />
+          <geom name="gemini_front_glass" type="box" pos="0 0.013 0" size="0.038 0.001 0.008" material="gemini_lens" contype="0" conaffinity="0" />
+          <camera name="gemini_pro_rgbd" pos="0 0.018 0" xyaxes="1 0 0 0 0 1" fovy="58" />
+        </body>
+        <body name="livox_mid360s_tilted" pos="0 -0.0091 0.0437" euler="-0.4014 0 0">
+          <geom name="mid360_heatsink" type="box" pos="0 0 0.016" size="0.033 0.033 0.016" material="lidar_silver" mass="0.265" contype="0" conaffinity="0" />
+          <geom name="mid360_dome" type="sphere" pos="0 0 0.034" size="0.029" material="lidar_dome_blue" contype="0" conaffinity="0" />
+          <geom name="mid360_cage_ring" type="cylinder" pos="0 0 0.034" size="0.032 0.003" material="bracket_3dp" contype="0" conaffinity="0" />
+          <geom name="mid360_cage_arch1" type="capsule" fromto="-0.031 0 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0" />
+          <geom name="mid360_cage_arch2" type="capsule" fromto="0.031 0 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0" />
+          <geom name="mid360_cage_arch3" type="capsule" fromto="0 -0.031 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0" />
+          <geom name="mid360_cage_arch4" type="capsule" fromto="0 0.031 0.034 0 0 0.066" size="0.0025" material="bracket_3dp" contype="0" conaffinity="0" />
+          <geom name="mid360_fov_plane" type="cylinder" pos="0 0 0.042" size="0.46 0.0015" material="fov_mat" contype="0" conaffinity="0" />
+          <camera name="livox_mid360s_pov" pos="0 0.040 0.042" xyaxes="1 0 0 0 0 1" fovy="65" />
+        </body>
+      </body>
+      <body name="susp_fl" pos="-0.2250 0.2175 0.0825">
+        <joint name="j_susp_fl" type="slide" axis="0 0 1" range="-0.025 0.025" stiffness="2200" damping="110" springref="0.012" />
+        <geom name="arm_fl_lo" type="capsule" fromto="0.135 0 0.01 0.02 0 -0.01" size="0.006" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="arm_fl_up" type="capsule" fromto="0.135 0 0.045 0.02 0 0.025" size="0.005" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="shock_fl" type="capsule" fromto="0.12 0 0.125 0.035 0 0.01" size="0.015" material="shock_red" contype="0" conaffinity="0" />
+        <body name="steer_fl" pos="0 0 0">
+          <joint name="j_steer_fl" type="hinge" axis="0 0 1" range="-0.6807 0.6807" damping="2.0" />
+          <inertial pos="0 0 0" mass="0.35" diaginertia="0.001 0.001 0.001" />
+          <body name="wheel_fl" pos="0 0 0">
+            <joint name="j_wheel_fl" type="hinge" axis="1 0 0" damping="0.05" />
+            <geom name="tire_fl" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0825 0.0250" material="tire_mat" mass="0.85" friction="1.2 0.01 0.001" />
+            <geom name="hub_fl" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0478 0.0270" material="hub_mat" contype="0" conaffinity="0" />
+          </body>
+        </body>
+      </body>
+      <body name="susp_fr" pos="0.2250 0.2175 0.0825">
+        <joint name="j_susp_fr" type="slide" axis="0 0 1" range="-0.025 0.025" stiffness="2200" damping="110" springref="0.012" />
+        <geom name="arm_fr_lo" type="capsule" fromto="-0.135 0 0.01 -0.02 0 -0.01" size="0.006" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="arm_fr_up" type="capsule" fromto="-0.135 0 0.045 -0.02 0 0.025" size="0.005" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="shock_fr" type="capsule" fromto="-0.12 0 0.125 -0.035 0 0.01" size="0.015" material="shock_red" contype="0" conaffinity="0" />
+        <body name="steer_fr" pos="0 0 0">
+          <joint name="j_steer_fr" type="hinge" axis="0 0 1" range="-0.6807 0.6807" damping="2.0" />
+          <inertial pos="0 0 0" mass="0.35" diaginertia="0.001 0.001 0.001" />
+          <body name="wheel_fr" pos="0 0 0">
+            <joint name="j_wheel_fr" type="hinge" axis="1 0 0" damping="0.05" />
+            <geom name="tire_fr" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0825 0.0250" material="tire_mat" mass="0.85" friction="1.2 0.01 0.001" />
+            <geom name="hub_fr" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0478 0.0270" material="hub_mat" contype="0" conaffinity="0" />
+          </body>
+        </body>
+      </body>
+      <body name="susp_rl" pos="-0.2250 -0.2175 0.0825">
+        <joint name="j_susp_rl" type="slide" axis="0 0 1" range="-0.025 0.025" stiffness="2400" damping="120" springref="0.012" />
+        <geom name="arm_rl_lo" type="capsule" fromto="0.135 0 0.01 0.02 0 -0.01" size="0.006" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="arm_rl_up" type="capsule" fromto="0.135 0 0.045 0.02 0 0.025" size="0.005" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="shock_rl" type="capsule" fromto="0.12 0 0.125 0.035 0 0.01" size="0.015" material="shock_red" contype="0" conaffinity="0" />
+        <body name="wheel_rl" pos="0 0 0">
+          <joint name="j_wheel_rl" type="hinge" axis="1 0 0" damping="0.05" />
+          <geom name="tire_rl" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0825 0.0250" material="tire_mat" mass="0.85" friction="1.2 0.01 0.001" />
+          <geom name="hub_rl" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0478 0.0270" material="hub_mat" contype="0" conaffinity="0" />
+        </body>
+      </body>
+      <body name="susp_rr" pos="0.2250 -0.2175 0.0825">
+        <joint name="j_susp_rr" type="slide" axis="0 0 1" range="-0.025 0.025" stiffness="2400" damping="120" springref="0.012" />
+        <geom name="arm_rr_lo" type="capsule" fromto="-0.135 0 0.01 -0.02 0 -0.01" size="0.006" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="arm_rr_up" type="capsule" fromto="-0.135 0 0.045 -0.02 0 0.025" size="0.005" material="arm_steel" contype="0" conaffinity="0" />
+        <geom name="shock_rr" type="capsule" fromto="-0.12 0 0.125 -0.035 0 0.01" size="0.015" material="shock_red" contype="0" conaffinity="0" />
+        <body name="wheel_rr" pos="0 0 0">
+          <joint name="j_wheel_rr" type="hinge" axis="1 0 0" damping="0.05" />
+          <geom name="tire_rr" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0825 0.0250" material="tire_mat" mass="0.85" friction="1.2 0.01 0.001" />
+          <geom name="hub_rr" type="cylinder" quat="0.7071 0 0.7071 0" size="0.0478 0.0270" material="hub_mat" contype="0" conaffinity="0" />
+        </body>
+      </body>
+      <geom type="mesh" mesh="front_stay" name="front_stay" rgba="0.98 0.37 0.045 1" contype="0" conaffinity="0" mass="0" />
+      <geom type="mesh" mesh="front_clevis" name="front_clevis" rgba="0.19 0.28 0.38 1" contype="0" conaffinity="0" mass="0" />
+      <geom type="mesh" mesh="front_pins" name="front_pins" rgba="0.63 0.7 0.78 1" contype="0" conaffinity="0" mass="0" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="act_steer_fl" joint="j_steer_fl" kp="60" ctrlrange="-0.6807 0.6807" />
+    <position name="act_steer_fr" joint="j_steer_fr" kp="60" ctrlrange="-0.6807 0.6807" />
+    <velocity name="act_drive_fl" joint="j_wheel_fl" kv="4.0" ctrlrange="-20 20" />
+    <velocity name="act_drive_fr" joint="j_wheel_fr" kv="4.0" ctrlrange="-20 20" />
+    <velocity name="act_drive_rl" joint="j_wheel_rl" kv="4.0" ctrlrange="-20 20" />
+    <velocity name="act_drive_rr" joint="j_wheel_rr" kv="4.0" ctrlrange="-20 20" />
+  </actuator>
+</mujoco>
